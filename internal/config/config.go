@@ -19,7 +19,9 @@ type Config struct {
 	TunnelCIDR      string
 	TunnelFirstHost int
 
+	// Who may enroll devices for others: qits-onboarding, and qits-idp for its join (qits-5479).
 	OnboardingApplication string
+	IdpApplication        string
 	SystemURL             string
 	IdpURL                string
 
@@ -104,6 +106,7 @@ func Load(buildVersion string) (Config, error) {
 		TunnelCIDR:            envOr("QITS_NETWORK_ACCESS_TUNNEL_CIDR", "100.96.0.0/24"),
 		TunnelFirstHost:       firstHost,
 		OnboardingApplication: envOr("QITS_NETWORK_ACCESS_ONBOARDING_APPLICATION", "qits-onboarding"),
+		IdpApplication:        envOr("QITS_NETWORK_ACCESS_IDP_APPLICATION", "qits-idp-goservice"),
 		SystemURL:             strings.TrimRight(systemURL, "/"),
 		IdpURL:                strings.TrimRight(idpURL, "/"),
 		NodeTunnelPath:        envOr("QITS_NETWORK_ACCESS_NODE_TUNNEL_PATH", "/work/node-tunnel/qits-node-tunnel"),

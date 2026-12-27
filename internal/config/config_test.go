@@ -51,6 +51,9 @@ func TestLoadDefaultsFromDomain(t *testing.T) {
 	if cfg.OnboardingApplication != "qits-onboarding" {
 		t.Fatalf("unexpected onboarding app: %q", cfg.OnboardingApplication)
 	}
+	if cfg.IdpApplication != "qits-idp-goservice" {
+		t.Fatalf("unexpected idp app: %q", cfg.IdpApplication)
+	}
 	if cfg.SystemURL != "https://system.qits.example.test" || cfg.IdpURL != "https://idp.qits.example.test" {
 		t.Fatalf("unexpected urls: %s / %s", cfg.SystemURL, cfg.IdpURL)
 	}

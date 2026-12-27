@@ -34,6 +34,7 @@ const (
 
 	errNoEdge         = "no edge has reported itself"
 	errOnlyOnboarding = "only qits-onboarding enrolls peers"
+	errOnlyEnrollers  = "only qits-onboarding and qits-idp enroll peers"
 	errRunnerRefused  = "not this target's runner"
 
 	maxWait = 30 * time.Second
@@ -51,6 +52,7 @@ type Mux interface {
 type Options struct {
 	Environment           string
 	OnboardingApplication string
+	IdpApplication        string
 	NodeTunnelPath        string
 	CompanionImage        string
 	CompanionEntrypoint   string
@@ -158,8 +160,12 @@ func (s *Server) getCompanion(w http.ResponseWriter, r *http.Request) {
 // --- Enrollments ---
 
 func (s *Server) enrollPeer(w http.ResponseWriter, r *http.Request) {
-	caller, ok := s.requireOnboarding(w, r)
-	if !ok {
+	claims := auth.ClaimsFrom(r.Context())
+	caller := subjectOf(claims)
+	forIdp := isOwnServiceClient(claims, s.opts.Environment, s.opts.IdpApplication)
+	if !forIdp && !isOwnServiceClient(claims, s.opts.Environment, s.opts.OnboardingApplication) {
+		s.opts.Log.Warn("caller may not enroll peers", "caller", caller)
+		s.writeError(w, r, domain.Forbidden(errOnlyEnrollers))
 		return
 	}
 	var req EnrollRequest
@@ -193,10 +199,19 @@ func (s *Server) enrollPeer(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, &domain.Error{Kind: domain.KindUnavailable, Code: domain.CodeNoEdge, Message: errNoEdge})
 		return
 	}
-	peer, err := s.opts.Registry.RegisterDevice(r.Context(), req.Name, req.PublicKey, mgmt, owner, caller, true)
+	var peer domain.Peer
+	if forIdp {
+		peer, err = s.opts.Registry.EnrollDevice(r.Context(), req.Name, req.PublicKey, mgmt, owner, caller)
+	} else {
+		peer, err = s.opts.Registry.RegisterDevice(r.Context(), req.Name, req.PublicKey, mgmt, owner, caller, true)
+	}
 	if err != nil {
 		if de, ok := domain.AsError(err); ok && de.Kind == domain.KindConflict {
-			s.writeError(w, r, de.WithCode(domain.CodeTaken))
+			code := domain.CodeTaken
+			if forIdp {
+				code = de.Reason
+			}
+			s.writeError(w, r, de.WithCode(code))
 			return
 		}
 		s.writeError(w, r, err)

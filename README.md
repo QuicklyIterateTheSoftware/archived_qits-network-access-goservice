@@ -18,8 +18,23 @@ go test -race -count=1 ./...
 
 Contracts (`internal/contracts/`) verify:
 - `docs/openapi.yml` against all 20 registered operations (`TestOpenAPI`),
-- all 30 golden-master interactions (`TestGoldenMasters`),
+- all golden-master interactions (`TestGoldenMasters`),
 - all deployed consumer pacts for `qits-network-access-service` (`TestConsumerPacts`),
 - own consumer pacts for `qits-certificates-service`, `qits-events-service`, `qits-idp-service`, and `qits-system-goservice` (`TestOwnPacts`),
 - outbound call coverage (`TestEveryCallHasAPact`), and
 - `docs/database/networkaccess.md` + `docs/entities.json` (`TestEntityDiagram`, `TestEntityExposure`).
+
+## Who enrolls devices for others
+
+`POST /network-access/api/enrollments` registers a device for the owner that the caller names. Two service
+clients may call it, each only with its own bearer (`dev-<application>`, no `act`):
+
+| | qits-onboarding (`QITS_NETWORK_ACCESS_ONBOARDING_APPLICATION`) | qits-idp (`QITS_NETWORK_ACCESS_IDP_APPLICATION`, `qits-idp-goservice`), qits-5479 |
+|---|---|---|
+| The same owner and key again | 409 `taken` | 201 with the device that is there, whatever the name: the answer before may have been lost |
+| The same owner and key, revoked | a new device | 409 `revoked`: a device that was removed does not come back by itself |
+| Another conflict | 409 `taken` | 409 `name-taken`, `key-taken` or `full` |
+| Hand it to another owner (`POST …/{peerId}/owner`) | yes, what it enrolled | no, and qits-onboarding cannot hand over what qits-idp enrolled |
+
+qits-idp takes a device away as any `qits:system` client can: `GET /network-access/api/peers?owner=…&status=ACTIVE`,
+then `POST /network-access/api/peers/{peerId}/revoke`.

@@ -22,13 +22,16 @@ type Error struct {
 	Kind    ErrorKind
 	Code    string
 	Message string
+	// Reason tells the conflicts of a new device apart, as one of the codes below. Only the enrollment
+	// for qits-idp answers it as the code; the others keep the answer they had.
+	Reason string
 }
 
 func (e *Error) Error() string { return e.Message }
 
 // WithCode returns a copy of e carrying the machine-readable code.
 func (e *Error) WithCode(code string) *Error {
-	return &Error{Kind: e.Kind, Code: code, Message: e.Message}
+	return &Error{Kind: e.Kind, Code: code, Message: e.Message, Reason: e.Reason}
 }
 
 func BadRequest(msg string) *Error  { return &Error{Kind: KindBadRequest, Message: msg} }
@@ -52,3 +55,15 @@ const (
 	CodeNotEnrolled = "not-enrolled"
 	CodeNoEdge      = "no-edge"
 )
+
+// The conflicts of an enrollment for qits-idp (qits-5479).
+const (
+	CodeNameTaken = "name-taken" // the owner has another active device of this name
+	CodeKeyTaken  = "key-taken"  // the key is another owner's, or a node's
+	CodeFull      = "full"       // no tunnel address is free
+	CodeRevoked   = "revoked"    // this device was enrolled for this owner, and then taken away
+)
+
+func conflictOf(reason, msg string) *Error {
+	return &Error{Kind: KindConflict, Message: msg, Reason: reason}
+}

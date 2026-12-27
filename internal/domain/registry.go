@@ -236,6 +236,18 @@ func (r *PeerRegistry) ServedConfig(ctx context.Context, peerID string, edge Pri
 // RegisterDevice registers a DEVICE peer at the lowest free tunnel address, retrying
 // address-index races up to allocationAttempts times.
 func (r *PeerRegistry) RegisterDevice(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string, enrolled bool) (Peer, error) {
+	return r.register(ctx, name, publicKey, management, owner, caller, enrolled, false)
+}
+
+// EnrollDevice registers a device for owner like RegisterDevice, and may be asked again: a device that
+// owner has with this key already is answered as it is, whatever name is asked for, and one that was
+// revoked stays so (CodeRevoked). It is not marked as enrolled, which would let qits-onboarding hand it
+// to another owner.
+func (r *PeerRegistry) EnrollDevice(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string) (Peer, error) {
+	return r.register(ctx, name, publicKey, management, owner, caller, false, true)
+}
+
+func (r *PeerRegistry) register(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string, enrolled, repeatable bool) (Peer, error) {
 	validName, err := ValidateName(name)
 	if err != nil {
 		return Peer{}, err
@@ -252,7 +264,11 @@ func (r *PeerRegistry) RegisterDevice(ctx context.Context, name, publicKey strin
 		ownerName = r.UserNames.Of(owner)
 	}
 	for attempt := 1; ; attempt++ {
-		peer, err := r.insertDevice(ctx, validName, validKey, management, owner, caller, enrolled)
+		peer, existed, err := r.insertDevice(ctx, validName, validKey, management, owner, caller, enrolled, repeatable)
+		if err == nil && existed {
+			r.log().Info("device peer enrolled again", "caller", caller, "peerId", peer.ID, "tunnelIp", peer.TunnelIP)
+			return peer, nil
+		}
 		if err == nil {
 			r.publish(ctx, newPeerRegisteredEvent(peer, ownerName, nil))
 			r.signalChanges()
@@ -264,11 +280,14 @@ func (r *PeerRegistry) RegisterDevice(ctx context.Context, name, publicKey strin
 			return peer, nil
 		}
 		constraint := violatedConstraint(err)
+		if constraint == idxPublicKey && repeatable && attempt < allocationAttempts {
+			continue // registered by another door meanwhile: look whose it is
+		}
 		if constraint == idxPublicKey {
-			return Peer{}, Conflict(errDuplicateKey)
+			return Peer{}, conflictOf(CodeKeyTaken, errDuplicateKey)
 		}
 		if constraint == idxOwnerName {
-			return Peer{}, Conflict(errDuplicateName)
+			return Peer{}, conflictOf(CodeNameTaken, errDuplicateName)
 		}
 		if constraint != idxTunnelIP || attempt >= allocationAttempts {
 			return Peer{}, err
@@ -277,37 +296,56 @@ func (r *PeerRegistry) RegisterDevice(ctx context.Context, name, publicKey strin
 	}
 }
 
-func (r *PeerRegistry) insertDevice(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string, enrolled bool) (Peer, error) {
+func (r *PeerRegistry) insertDevice(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string, enrolled, repeatable bool) (peer Peer, existed bool, err error) {
 	tx, err := r.Pool.Begin(ctx)
 	if err != nil {
-		return Peer{}, err
+		return Peer{}, false, err
 	}
 	defer tx.Rollback(ctx)
 	q := store.New(tx)
 
+	if repeatable {
+		// Under the lock no other enrollment of this key is between its look and its insert, so one that
+		// is revoked right after it was made is not made again by a request that ran beside it.
+		if err := q.LockPublicKey(ctx, publicKey); err != nil {
+			return Peer{}, false, err
+		}
+		had, err := q.ListDevicePeersOfOwnerAndKey(ctx, store.ListDevicePeersOfOwnerAndKeyParams{OwnerUserID: &owner, PublicKey: publicKey})
+		if err != nil {
+			return Peer{}, false, err
+		}
+		if len(had) > 0 {
+			known := peerFromOwnerKeyRow(had[0])
+			if known.Status != StatusActive {
+				return Peer{}, false, conflictOf(CodeRevoked, "this device was removed; it needs a new key to connect again")
+			}
+			return known, true, nil
+		}
+	}
+
 	if n, err := q.CountActivePeerByPublicKey(ctx, publicKey); err != nil {
-		return Peer{}, err
+		return Peer{}, false, err
 	} else if n > 0 {
-		return Peer{}, Conflict(errDuplicateKey)
+		return Peer{}, false, conflictOf(CodeKeyTaken, errDuplicateKey)
 	}
 	if n, err := q.CountActivePeerByOwnerAndName(ctx, store.CountActivePeerByOwnerAndNameParams{
 		OwnerUserID: &owner,
 		Name:        name,
 	}); err != nil {
-		return Peer{}, err
+		return Peer{}, false, err
 	} else if n > 0 {
-		return Peer{}, Conflict(errDuplicateName)
+		return Peer{}, false, conflictOf(CodeNameTaken, errDuplicateName)
 	}
 
 	ip, err := r.nextAddress(ctx, q)
 	if err != nil {
-		return Peer{}, err
+		return Peer{}, false, err
 	}
 	now := r.now()
 	id := ids.New().String()
 	uid, _ := pgUUID(id)
 	ownerCopy := owner
-	peer := Peer{
+	peer = Peer{
 		ID:          id,
 		Kind:        PeerKindDevice,
 		Management:  management,
@@ -334,12 +372,12 @@ func (r *PeerRegistry) insertDevice(ctx context.Context, name, publicKey string,
 		Enrolled:    peer.Enrolled,
 	})
 	if err != nil {
-		return Peer{}, err
+		return Peer{}, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return Peer{}, err
+		return Peer{}, false, err
 	}
-	return peer, nil
+	return peer, false, nil
 }
 
 // Claim marks caller's ACTIVE MANUAL device as CLIENT (idempotent on CLIENT).
@@ -715,7 +753,7 @@ func (r *PeerRegistry) nextAddress(ctx context.Context, q *store.Queries) (strin
 	}
 	addr, ok := r.Network.LowestFree(taken)
 	if !ok {
-		return "", Conflict(errExhausted)
+		return "", conflictOf(CodeFull, errExhausted)
 	}
 	return addr, nil
 }
