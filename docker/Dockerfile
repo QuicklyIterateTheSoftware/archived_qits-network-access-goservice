@@ -38,7 +38,8 @@ RUN --mount=type=secret,id=qits-client-id \
     rm -f /tmp/qits-netrc; \
     exit "$status"
 COPY . .
-RUN GOPROXY=off go build -trimpath -ldflags "-s -w -X main.version=${QITS_VERSION}" \
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    GOPROXY=off go build -trimpath -ldflags "-s -w -X main.version=${QITS_VERSION}" \
       -o /out/qits-network-access-goservice ./cmd/qits-network-access-goservice \
  && GOPROXY=off go build -trimpath -ldflags '-s -w' \
       -o /out/qits-node-tunnel ./cmd/qits-node-tunnel \
