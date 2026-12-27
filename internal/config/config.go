@@ -98,6 +98,12 @@ func Load(buildVersion string) (Config, error) {
 		retryDeadline = d
 	}
 
+	onboarding := envOr("QITS_NETWORK_ACCESS_ONBOARDING_APPLICATION", "qits-onboarding")
+	idpApplication := envOr("QITS_NETWORK_ACCESS_IDP_APPLICATION", "qits-idp-goservice")
+	if onboarding == idpApplication {
+		return Config{}, fmt.Errorf("QITS_NETWORK_ACCESS_IDP_APPLICATION and QITS_NETWORK_ACCESS_ONBOARDING_APPLICATION name the same service %q", onboarding)
+	}
+
 	return Config{
 		Environment:           env,
 		Domain:                domain,
@@ -105,8 +111,8 @@ func Load(buildVersion string) (Config, error) {
 		TLSAddr:               envOr("QITS_TLS_ADDR", ":443"),
 		TunnelCIDR:            envOr("QITS_NETWORK_ACCESS_TUNNEL_CIDR", "100.96.0.0/24"),
 		TunnelFirstHost:       firstHost,
-		OnboardingApplication: envOr("QITS_NETWORK_ACCESS_ONBOARDING_APPLICATION", "qits-onboarding"),
-		IdpApplication:        envOr("QITS_NETWORK_ACCESS_IDP_APPLICATION", "qits-idp-goservice"),
+		OnboardingApplication: onboarding,
+		IdpApplication:        idpApplication,
 		SystemURL:             strings.TrimRight(systemURL, "/"),
 		IdpURL:                strings.TrimRight(idpURL, "/"),
 		NodeTunnelPath:        envOr("QITS_NETWORK_ACCESS_NODE_TUNNEL_PATH", "/work/node-tunnel/qits-node-tunnel"),

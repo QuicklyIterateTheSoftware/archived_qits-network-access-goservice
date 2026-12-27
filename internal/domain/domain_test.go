@@ -34,6 +34,13 @@ func TestTunnelNetworkAndValidation(t *testing.T) {
 	if _, err := domain.ValidatePublicKey(testkit.Key(1)); err != nil {
 		t.Fatal(err)
 	}
+	// Another spelling of the same 32 bytes: the last character before the padding has two unused bits.
+	other := []byte(testkit.Key(1))
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	other[42] = alphabet[strings.IndexByte(alphabet, other[42])+1]
+	if _, err := domain.ValidatePublicKey(string(other)); err == nil {
+		t.Error("another spelling of a key was taken")
+	}
 	if _, err := domain.ValidatePublicKey("short"); err == nil {
 		t.Fatal("expected invalid public key error")
 	}

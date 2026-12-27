@@ -139,6 +139,10 @@ func TestLoadValidationErrors(t *testing.T) {
 			env:  map[string]string{"QITS_NETWORK_ACCESS_SYSTEM_URL": "http://sys", "QITS_NETWORK_ACCESS_IDP_URL": "http://idp"},
 		},
 		{
+			name: "one service for two parts",
+			env:  map[string]string{"QITS_DOMAIN": "example.test", "QITS_NETWORK_ACCESS_IDP_APPLICATION": "qits-onboarding"},
+		},
+		{
 			name: "invalid db retry deadline",
 			env:  map[string]string{"QITS_DOMAIN": "example.test", "QITS_DB_RETRY_DEADLINE": "soon"},
 		},

@@ -40,7 +40,7 @@ func ValidateOwner(owner string) (string, error) {
 }
 
 // ValidatePublicKey validates a 44-character base64 32-byte WireGuard public key
-// without echoing it in any error.
+// in the one spelling WireGuard writes, without echoing it in any error.
 func ValidatePublicKey(key string) (string, error) {
 	if len(key) != 44 {
 		return "", BadRequest("publicKey must be 44 characters of base64 (a 32-byte WireGuard public key)")
@@ -51,6 +51,11 @@ func ValidatePublicKey(key string) (string, error) {
 	}
 	if len(decoded) != 32 {
 		return "", BadRequest("publicKey must decode to 32 bytes")
+	}
+	// Four spellings decode to the same key. Keys are compared as text, so only one is taken: a removed
+	// device would come back, or an active key get a second owner, under another.
+	if base64.StdEncoding.EncodeToString(decoded) != key {
+		return "", BadRequest("publicKey is not in the form that WireGuard writes")
 	}
 	return key, nil
 }
