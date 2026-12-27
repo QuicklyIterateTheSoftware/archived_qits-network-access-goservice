@@ -182,6 +182,7 @@ func run(ctx context.Context, listening func(plain, secure net.Addr)) error {
 	srv := api.New(api.Options{
 		Environment:           cfg.Environment,
 		OnboardingApplication: cfg.OnboardingApplication,
+		IdpApplication:        cfg.IdpApplication,
 		NodeTunnelPath:        cfg.NodeTunnelPath,
 		CompanionImage:        cfg.CompanionImage,
 		CompanionEntrypoint:   cfg.CompanionEntrypoint,

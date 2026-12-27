@@ -313,8 +313,10 @@ paths:
         - qits:system
   /network-access/api/enrollments:
     post:
-      summary: qits-onboarding registers an ACTIVE device for an owner and gets its
-        tunnel parameters
+      summary: qits-onboarding or qits-idp registers an ACTIVE device for an owner and
+        gets its tunnel parameters
+      description: "qits-idp may ask again: the same owner and public key get the device they\
+        \ have already, whatever the name. One that was revoked is not registered again."
       operationId: enrollPeer
       requestBody:
         content:
@@ -324,7 +326,8 @@ paths:
         required: true
       responses:
         "201":
-          description: "The new enrolled DEVICE's tunnel parameters, as GET /peers/{id}/tunnel"
+          description: "The new enrolled DEVICE's tunnel parameters, as GET /peers/{id}/tunnel. For\
+            \ qits-idp also those of the device that is there already"
           content:
             application/json:
               schema:
@@ -332,10 +335,11 @@ paths:
         "400":
           description: "A bad owner, name, public key or management"
         "403":
-          description: The caller is not qits-onboarding's own client
+          description: The caller is neither qits-onboarding's nor qits-idp's own client
         "409":
-          description: "error taken: a duplicate public key, a duplicate name, or\
-            \ a full address pool"
+          description: "For qits-onboarding error taken: a duplicate public key, a duplicate name, or\
+            \ a full address pool. For qits-idp error name-taken, key-taken or full instead, and\
+            \ revoked: the owner had a device with this key, and it was revoked"
           content:
             application/json:
               schema:

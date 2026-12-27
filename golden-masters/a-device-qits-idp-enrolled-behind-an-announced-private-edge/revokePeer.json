@@ -1,0 +1,17 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "kind": "DEVICE",
+  "management": "MANUAL",
+  "name": "phone",
+  "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc=",
+  "tunnelIp": "100.96.0.10",
+  "ownerUserId": "00000000-0000-4000-8000-000000000001",
+  "targetId": null,
+  "status": "REVOKED",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "createdBy": "00000000-0000-4000-8000-000000000001",
+  "revokedAt": "2026-01-01T00:00:00Z",
+  "revokedBy": "dev-qits-idp-goservice",
+  "revokeReason": "REVOKED",
+  "configCurrent": true
+}

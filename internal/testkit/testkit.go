@@ -313,6 +313,7 @@ func Start(t testing.TB, opts Options) *Env {
 	handler := api.New(api.Options{
 		Environment:           "dev",
 		OnboardingApplication: "qits-onboarding",
+		IdpApplication:        "qits-idp-goservice",
 		NodeTunnelPath:        nodeTunnelFile,
 		CompanionImage:        companionImage,
 		CompanionEntrypoint:   "/work/companion/qits-access-companion",

@@ -219,3 +219,7 @@ func peerFromActiveNodeRow(r store.GetActiveNodePeerRow) Peer {
 func peerFromOwnerDeviceRow(r store.ListActiveDevicePeersOfOwnerRow) Peer {
 	return peerFromGetRow(store.GetPeerRow(r))
 }
+
+func peerFromOwnerKeyRow(r store.ListDevicePeersOfOwnerAndKeyRow) Peer {
+	return peerFromGetRow(store.GetPeerRow(r))
+}

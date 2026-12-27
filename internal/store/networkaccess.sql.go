@@ -578,6 +578,91 @@ func (q *Queries) ListActiveTunnelIPs(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const listDevicePeersOfOwnerAndKey = `-- name: ListDevicePeersOfOwnerAndKey :many
+select
+    id,
+    kind,
+    management,
+    name,
+    public_key,
+    host(tunnel_ip)::text as tunnel_ip,
+    owner_user_id,
+    target_id,
+    status,
+    created_at,
+    created_by,
+    revoked_at,
+    revoked_by,
+    revoke_reason,
+    config_routed_cidrs,
+    enrolled
+from na_peer
+where owner_user_id = $1 and public_key = $2 and kind = 'DEVICE'
+order by status asc, created_at desc, id asc
+`
+
+type ListDevicePeersOfOwnerAndKeyParams struct {
+	OwnerUserID *string
+	PublicKey   string
+}
+
+type ListDevicePeersOfOwnerAndKeyRow struct {
+	ID                pgtype.UUID
+	Kind              string
+	Management        string
+	Name              string
+	PublicKey         string
+	TunnelIp          string
+	OwnerUserID       *string
+	TargetID          pgtype.UUID
+	Status            string
+	CreatedAt         pgtype.Timestamptz
+	CreatedBy         string
+	RevokedAt         pgtype.Timestamptz
+	RevokedBy         *string
+	RevokeReason      *string
+	ConfigRoutedCidrs *string
+	Enrolled          bool
+}
+
+// The active one first. At most one is.
+func (q *Queries) ListDevicePeersOfOwnerAndKey(ctx context.Context, arg ListDevicePeersOfOwnerAndKeyParams) ([]ListDevicePeersOfOwnerAndKeyRow, error) {
+	rows, err := q.db.Query(ctx, listDevicePeersOfOwnerAndKey, arg.OwnerUserID, arg.PublicKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDevicePeersOfOwnerAndKeyRow
+	for rows.Next() {
+		var i ListDevicePeersOfOwnerAndKeyRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Management,
+			&i.Name,
+			&i.PublicKey,
+			&i.TunnelIp,
+			&i.OwnerUserID,
+			&i.TargetID,
+			&i.Status,
+			&i.CreatedAt,
+			&i.CreatedBy,
+			&i.RevokedAt,
+			&i.RevokedBy,
+			&i.RevokeReason,
+			&i.ConfigRoutedCidrs,
+			&i.Enrolled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNodes = `-- name: ListNodes :many
 select target_id, name, created_at, last_joined_at, deleted_at
 from na_node
@@ -702,6 +787,16 @@ func (q *Queries) ListPeers(ctx context.Context, arg ListPeersParams) ([]ListPee
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockPublicKey = `-- name: LockPublicKey :exec
+select pg_advisory_xact_lock(hashtextextended('na_peer:' || $1::text, 0))
+`
+
+// Enrollments of one key wait for each other, until the transaction ends.
+func (q *Queries) LockPublicKey(ctx context.Context, publicKey string) error {
+	_, err := q.db.Exec(ctx, lockPublicKey, publicKey)
+	return err
 }
 
 const markNodeDeleted = `-- name: MarkNodeDeleted :exec

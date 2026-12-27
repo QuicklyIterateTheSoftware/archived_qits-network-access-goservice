@@ -280,6 +280,89 @@
       ]
     },
     {
+      "name": "a device qits-idp enrolled behind an announced private edge",
+      "slug": "a-device-qits-idp-enrolled-behind-an-announced-private-edge",
+      "params": {
+        "ownerUserId": "00000000-0000-4000-8000-000000000001",
+        "peerId": "00000000-0000-4000-8000-000000000002",
+        "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "enrollPeer",
+          "method": "POST",
+          "path": "/network-access/api/enrollments",
+          "body": {
+            "ownerUserId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+            "name": "phone",
+            "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
+          },
+          "status": 201,
+          "file": "a-device-qits-idp-enrolled-behind-an-announced-private-edge/enrollPeer.json",
+          "frozen": {
+            "ids": [
+              "$.peerId"
+            ],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        },
+        {
+          "operationId": "getPeers",
+          "method": "GET",
+          "path": "/network-access/api/peers?kind=DEVICE&status=ACTIVE&owner={ownerUserId}",
+          "status": 200,
+          "file": "a-device-qits-idp-enrolled-behind-an-announced-private-edge/getPeers.json",
+          "frozen": {
+            "ids": [
+              "$[*].id"
+            ],
+            "instants": [
+              "$[*].createdAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        },
+        {
+          "operationId": "revokePeer",
+          "method": "POST",
+          "path": "/network-access/api/peers/{peerId}/revoke",
+          "status": 200,
+          "file": "a-device-qits-idp-enrolled-behind-an-announced-private-edge/revokePeer.json",
+          "frozen": {
+            "ids": [
+              "$.id"
+            ],
+            "instants": [
+              "$.createdAt",
+              "$.revokedAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          },
+          "publishes": [
+            "PeerRevoked"
+          ],
+          "events": [
+            {
+              "name": "PeerRevoked",
+              "file": "a-device-qits-idp-enrolled-behind-an-announced-private-edge/revokePeer.PeerRevoked.json",
+              "frozen": {
+                "ids": [
+                  "$.peerId"
+                ],
+                "instants": [],
+                "strings": []
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "a device to enroll behind an announced private edge",
       "slug": "a-device-to-enroll-behind-an-announced-private-edge",
       "params": {
@@ -324,6 +407,83 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "a device to enroll for qits-idp behind an announced private edge",
+      "slug": "a-device-to-enroll-for-qits-idp-behind-an-announced-private-edge",
+      "params": {
+        "ownerUserId": "00000000-0000-4000-8000-000000000001",
+        "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "enrollPeer",
+          "method": "POST",
+          "path": "/network-access/api/enrollments",
+          "body": {
+            "ownerUserId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+            "name": "phone",
+            "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
+          },
+          "status": 201,
+          "file": "a-device-to-enroll-for-qits-idp-behind-an-announced-private-edge/enrollPeer.json",
+          "frozen": {
+            "ids": [
+              "$.peerId"
+            ],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          },
+          "publishes": [
+            "PeerRegistered"
+          ],
+          "events": [
+            {
+              "name": "PeerRegistered",
+              "file": "a-device-to-enroll-for-qits-idp-behind-an-announced-private-edge/enrollPeer.PeerRegistered.json",
+              "frozen": {
+                "ids": [
+                  "$.ownerUserId",
+                  "$.peerId"
+                ],
+                "instants": [],
+                "strings": []
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a device to enroll for qits-idp whose name its owner has already",
+      "slug": "a-device-to-enroll-for-qits-idp-whose-name-its-owner-has-already",
+      "params": {
+        "ownerUserId": "00000000-0000-4000-8000-000000000001",
+        "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "enrollPeer",
+          "method": "POST",
+          "path": "/network-access/api/enrollments",
+          "body": {
+            "ownerUserId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+            "name": "phone",
+            "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
+          },
+          "status": 409,
+          "file": "a-device-to-enroll-for-qits-idp-whose-name-its-owner-has-already/enrollPeer.json",
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
         }
       ]
     },
@@ -438,6 +598,36 @@
               "$.platform[*].createdAt",
               "$.peers[*].createdAt"
             ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "a revoked device qits-idp enrolled behind an announced private edge",
+      "slug": "a-revoked-device-qits-idp-enrolled-behind-an-announced-private-edge",
+      "params": {
+        "ownerUserId": "00000000-0000-4000-8000-000000000001",
+        "peerId": "00000000-0000-4000-8000-000000000002",
+        "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "enrollPeer",
+          "method": "POST",
+          "path": "/network-access/api/enrollments",
+          "body": {
+            "ownerUserId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+            "name": "phone",
+            "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
+          },
+          "status": 409,
+          "file": "a-revoked-device-qits-idp-enrolled-behind-an-announced-private-edge/enrollPeer.json",
+          "frozen": {
+            "ids": [],
+            "instants": [],
             "strings": [],
             "listFilteredTo": null
           }

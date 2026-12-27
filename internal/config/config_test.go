@@ -51,6 +51,9 @@ func TestLoadDefaultsFromDomain(t *testing.T) {
 	if cfg.OnboardingApplication != "qits-onboarding" {
 		t.Fatalf("unexpected onboarding app: %q", cfg.OnboardingApplication)
 	}
+	if cfg.IdpApplication != "qits-idp-goservice" {
+		t.Fatalf("unexpected idp app: %q", cfg.IdpApplication)
+	}
 	if cfg.SystemURL != "https://system.qits.example.test" || cfg.IdpURL != "https://idp.qits.example.test" {
 		t.Fatalf("unexpected urls: %s / %s", cfg.SystemURL, cfg.IdpURL)
 	}
@@ -134,6 +137,10 @@ func TestLoadValidationErrors(t *testing.T) {
 		{
 			name: "missing companion image and domain",
 			env:  map[string]string{"QITS_NETWORK_ACCESS_SYSTEM_URL": "http://sys", "QITS_NETWORK_ACCESS_IDP_URL": "http://idp"},
+		},
+		{
+			name: "one service for two parts",
+			env:  map[string]string{"QITS_DOMAIN": "example.test", "QITS_NETWORK_ACCESS_IDP_APPLICATION": "qits-onboarding"},
 		},
 		{
 			name: "invalid db retry deadline",

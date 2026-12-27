@@ -76,6 +76,33 @@ select count(*)
 from na_peer
 where public_key = $1 and status = 'ACTIVE';
 
+-- name: LockPublicKey :exec
+-- Enrollments of one key wait for each other, until the transaction ends.
+select pg_advisory_xact_lock(hashtextextended('na_peer:' || sqlc.arg('public_key')::text, 0));
+
+-- name: ListDevicePeersOfOwnerAndKey :many
+-- The active one first. At most one is.
+select
+    id,
+    kind,
+    management,
+    name,
+    public_key,
+    host(tunnel_ip)::text as tunnel_ip,
+    owner_user_id,
+    target_id,
+    status,
+    created_at,
+    created_by,
+    revoked_at,
+    revoked_by,
+    revoke_reason,
+    config_routed_cidrs,
+    enrolled
+from na_peer
+where owner_user_id = $1 and public_key = $2 and kind = 'DEVICE'
+order by status asc, created_at desc, id asc;
+
 -- name: CountActivePeerByOwnerAndName :one
 select count(*)
 from na_peer
