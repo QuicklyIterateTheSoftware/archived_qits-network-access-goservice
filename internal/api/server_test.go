@@ -787,5 +787,98 @@ func TestAPhoneAddsNoOtherDevice(t *testing.T) {
 	}
 	if status, body := add(2, map[string]any{"credential_type": "cli"}); status != 201 {
 		t.Errorf("with a token of the browser or an older one: %d %s", status, body)
+
+// An operator limits the uploads of a line while the gateway runs: the open long-poll answers at once, the limit ends by itself, and a
+// report of the gateway does not touch it (nodes-47).
+func TestUploadLimitReachesTheGateway(t *testing.T) {
+	env := testkit.Start(t, testkit.Options{})
+	env.SeedGateway(t)
+	admin := env.Idp.Mint(t, "alice", []string{api.RoleAdmin}, nil)
+	gateway := env.Idp.ServiceClientToken(t, "qits-gateway")
+	const edges = "/network-access/api/private-edges/"
+	do := func(method, path, token, body string, into any) int {
+		t.Helper()
+		req, err := http.NewRequest(method, env.URL+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if into != nil && resp.StatusCode == http.StatusOK {
+			if err := json.NewDecoder(resp.Body).Decode(into); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return resp.StatusCode
+	}
+	peers := func(query string) (out api.EdgePeersDto) {
+		t.Helper()
+		if status := do("GET", edges+"qits-gateway/peers"+query, gateway, "", &out); status != 200 {
+			t.Fatalf("peers: %d", status)
+		}
+		return out
+	}
+
+	before := peers("")
+	if before.UploadLimit != nil {
+		t.Fatalf("a limit at first: %+v", before.UploadLimit)
+	}
+	woke := make(chan api.EdgePeersDto, 1)
+	go func() { woke <- peers("?after=" + before.Revision + "&wait=20s") }()
+	time.Sleep(50 * time.Millisecond)
+	var edge api.PrivateEdgeDto
+	if status := do("PUT", edges+"qits-gateway/upload-limit", admin, `{"mbit":60}`, &edge); status != 200 || edge.UploadLimit == nil || edge.UploadLimit.Mbit != 60 || edge.UploadLimit.Until != nil {
+		t.Fatalf("set: %d, %+v", status, edge.UploadLimit)
+	}
+	var limited api.EdgePeersDto
+	select {
+	case limited = <-woke:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the waiting gateway did not hear of the limit")
+	}
+	if limited.UploadLimit == nil || limited.UploadLimit.Mbit != 60 || limited.Revision == before.Revision {
+		t.Fatalf("the gateway got %+v", limited)
+	}
+
+	report := `{"publicKey":"` + testkit.GatewayPublicKey + `","publicAddress":"46.224.171.33","listenPort":47812,"tunnelAddress":"100.96.0.1","tunnelCidr":"100.96.0.0/24","dnsAddress":"100.96.0.1","mtu":1380,"domain":"wohlben.eu","routedCidrs":["10.231.0.0/20"]}`
+	if status := do("PUT", edges+"qits-gateway", gateway, report, nil); status != 204 {
+		t.Fatalf("report: %d", status)
+	}
+	if now := peers(""); now.UploadLimit == nil || now.Revision != limited.Revision {
+		t.Fatalf("a report changed the limit: %+v", now)
+	}
+
+	// For a while only: its end is a change like any other.
+	if status := do("PUT", edges+"qits-gateway/upload-limit", admin, `{"mbit":40,"seconds":1}`, nil); status != 200 {
+		t.Fatalf("for a second: %d", status)
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		if now := peers(""); now.UploadLimit == nil && now.Revision == before.Revision {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the limit did not end")
+		}
+	}
+
+	_ = do("PUT", edges+"qits-gateway/upload-limit", admin, `{"mbit":60}`, nil)
+	if status := do("PUT", edges+"qits-gateway/upload-limit", admin, `{"mbit":0}`, nil); status != 200 || peers("").UploadLimit != nil {
+		t.Fatalf("0 is no limit: %d", status)
+	}
+	for body, want := range map[string]int{`{}`: 400, `{"mbit":4}`: 400, `{"mbit":10001}`: 400, `{"mbit":-1}`: 400, `{"mbit":60,"seconds":0}`: 400, `{"mbit":60,"seconds":86401}`: 400, ``: 400} {
+		if status := do("PUT", edges+"qits-gateway/upload-limit", admin, body, nil); status != want {
+			t.Errorf("%q: %d, want %d", body, status, want)
+		}
+	}
+	if status := do("PUT", edges+"qits-missing/upload-limit", admin, `{"mbit":60}`, nil); status != 404 {
+		t.Errorf("an edge that is not there: %d", status)
+	}
+	if status := do("PUT", edges+"qits-gateway/upload-limit", gateway, `{"mbit":60}`, nil); status != 403 {
+		t.Errorf("the gateway itself: %d", status)
 	}
 }

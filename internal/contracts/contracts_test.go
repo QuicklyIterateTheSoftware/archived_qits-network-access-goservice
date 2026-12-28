@@ -74,7 +74,7 @@ func TestConsumerPacts(t *testing.T) {
 					caller := currentCaller
 					p := r.URL.Path
 					switch {
-					case strings.HasPrefix(p, "/network-access/api/private-edges/") && (r.Method == http.MethodPut || strings.HasSuffix(p, "/peers")):
+					case strings.HasPrefix(p, "/network-access/api/private-edges/") && !strings.HasSuffix(p, "/upload-limit") && (r.Method == http.MethodPut || strings.HasSuffix(p, "/peers")):
 						caller = "qits-gateway"
 					case strings.HasSuffix(p, "/moved"): // only a service may
 						caller = "qits-onboarding"

@@ -17,12 +17,23 @@ go test -race -count=1 ./...
 ```
 
 Contracts (`internal/contracts/`) verify:
-- `docs/openapi.yml` against all 20 registered operations (`TestOpenAPI`),
+- `docs/openapi.yml` against all registered operations (`TestOpenAPI`),
 - all golden-master interactions (`TestGoldenMasters`),
 - all deployed consumer pacts for `qits-network-access-service` (`TestConsumerPacts`),
 - own consumer pacts for `qits-certificates-service`, `qits-events-service`, `qits-idp-service`, and `qits-system-goservice` (`TestOwnPacts`),
 - outbound call coverage (`TestEveryCallHasAPact`), and
 - `docs/database/networkaccess.md` + `docs/entities.json` (`TestEntityDiagram`, `TestEntityExposure`).
+
+## The upload limit of a line
+
+`PUT /network-access/api/private-edges/{application}/upload-limit` `{"mbit": 60, "seconds": 600}` limits what the nodes behind one
+internet address send to the platform together (nodes-47): a big upload from one node at home else cuts off the others there.
+`qits network-access upload-limit qits-gateway --mbit 60` sets it, `--mbit 0` ends it, and there is none at first.
+
+- It is kept with the edge's row. The edge's own report does not change it, and deleting the row deletes it.
+- The gateway gets it with its peers (`uploadLimit` in `GET …/peers`), within the open long-poll. It is part of the revision.
+- With `seconds` it ends at `until`, by the clock of whoever reads it: the gateway needs no answer of this service for that.
+- What it does to a connection, and how one sees it brake, is in the README of qits-gateway-service.
 
 ## Who enrolls devices for others
 

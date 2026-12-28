@@ -35,8 +35,9 @@ var (
 		RoleAdmin, RoleAdminAgent, RoleDeskAdmin, RoleDesk, RoleAgent, RoleSystem,
 		RoleTargetRunnerRegistration, RoleTargetRunner,
 	}
-	deleteEdgeRoles = []string{RoleAdmin, RoleAdminAgent, RoleSystem}
-	systemOnlyRoles = []string{RoleSystem}
+	deleteEdgeRoles  = []string{RoleAdmin, RoleAdminAgent, RoleSystem}
+	systemOnlyRoles  = []string{RoleSystem}
+	uploadLimitRoles = []string{RoleAdmin, RoleAdminAgent, RoleDeskAdmin}
 )
 
 func hasAnyRole(c *auth.Claims, roles []string) bool {

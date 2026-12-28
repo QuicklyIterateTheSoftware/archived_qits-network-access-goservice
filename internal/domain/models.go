@@ -89,6 +89,22 @@ type PrivateEdge struct {
 	AnnouncedAt   time.Time
 	EventID       *string
 	RoutedCIDRs   *string
+	UploadMbit    *int32
+	UploadUntil   *time.Time
+}
+
+// UploadLimit is what the nodes behind one internet address may send together, until Until when that is set.
+type UploadLimit struct {
+	Mbit  int32
+	Until *time.Time
+}
+
+// UploadLimit is the one in force at now; nil is none.
+func (e PrivateEdge) UploadLimit(now time.Time) *UploadLimit {
+	if e.UploadMbit == nil || e.UploadUntil != nil && !now.Before(*e.UploadUntil) {
+		return nil
+	}
+	return &UploadLimit{Mbit: *e.UploadMbit, Until: e.UploadUntil}
 }
 
 // ActiveSet is the ACTIVE peer list sorted by id and its content revision hash.
@@ -183,6 +199,8 @@ func edgeFromStore(e store.NaPrivateEdge) PrivateEdge {
 		AnnouncedAt:   e.AnnouncedAt.Time.UTC().Truncate(time.Microsecond),
 		EventID:       uuidStringPtr(e.EventID),
 		RoutedCIDRs:   e.RoutedCidrs,
+		UploadMbit:    e.UploadMbit,
+		UploadUntil:   timePtr(e.UploadUntil),
 	}
 }
 

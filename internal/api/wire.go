@@ -91,6 +91,18 @@ type PrivateEdgeDto struct {
 	Domain        string   `json:"domain"`
 	AnnouncedAt   string   `json:"announcedAt"`
 	RoutedCIDRs   []string `json:"routedCidrs,omitempty"`
+	// UploadLimit is the one in force; without one it is left out.
+	UploadLimit *UploadLimitDto `json:"uploadLimit,omitempty"`
+}
+
+type UploadLimitDto struct {
+	Mbit  int32   `json:"mbit"`
+	Until *string `json:"until,omitempty"`
+}
+
+type UploadLimitRequest struct {
+	Mbit    *int32 `json:"mbit"`
+	Seconds *int32 `json:"seconds"`
 }
 
 type PrivateEdgeReport struct {
@@ -124,6 +136,8 @@ type EdgePeerDto struct {
 type EdgePeersDto struct {
 	Revision string        `json:"revision"`
 	Peers    []EdgePeerDto `json:"peers"`
+	// UploadLimit is what the nodes behind one internet address may send together; without a limit it is left out.
+	UploadLimit *UploadLimitDto `json:"uploadLimit,omitempty"`
 }
 
 type EnrollRequest struct {
@@ -252,7 +266,15 @@ func privateEdgeDtoOf(e domain.PrivateEdge) PrivateEdgeDto {
 		Domain:        e.Domain,
 		AnnouncedAt:   formatInstant(e.AnnouncedAt),
 		RoutedCIDRs:   domain.RoutedCidrsOf(e.RoutedCIDRs),
+		UploadLimit:   uploadLimitDtoOf(e.UploadLimit(time.Now())),
 	}
+}
+
+func uploadLimitDtoOf(l *domain.UploadLimit) *UploadLimitDto {
+	if l == nil {
+		return nil
+	}
+	return &UploadLimitDto{Mbit: l.Mbit, Until: formatInstantPtr(l.Until)}
 }
 
 func edgePeerDtoOf(p domain.Peer) EdgePeerDto {

@@ -146,6 +146,7 @@ func (s *Server) RegisterDocumented(m Mux) {
 	handle("GET "+apiPrefix+"/private-edge", readRoles, s.getPrivateEdge)
 	handle("PUT "+apiPrefix+"/private-edges/{application}", systemOnlyRoles, s.reportPrivateEdge)
 	handle("DELETE "+apiPrefix+"/private-edges/{application}", deleteEdgeRoles, s.deletePrivateEdge)
+	handle("PUT "+apiPrefix+"/private-edges/{application}/upload-limit", uploadLimitRoles, s.putUploadLimit)
 	handle("GET "+apiPrefix+"/private-edges/{application}/peers", systemOnlyRoles, s.getEdgePeers)
 }
 
@@ -794,6 +795,28 @@ func (s *Server) deletePrivateEdge(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (s *Server) putUploadLimit(w http.ResponseWriter, r *http.Request) {
+	application := r.PathValue("application")
+	var req UploadLimitRequest
+	if !decodeRequiredJSON(w, r, &req, "a body with mbit is required") {
+		return
+	}
+	edge, err := s.opts.Edges.LimitUploads(r.Context(), application, req.Mbit, req.Seconds)
+	if err != nil {
+		s.writeError(w, r, err)
+		return
+	}
+	if edge == nil {
+		s.writeError(w, r, domain.NotFound("no private edge "+application))
+		return
+	}
+	if s.opts.Changes != nil {
+		s.opts.Changes.Signal() // the edge waits in getEdgePeers
+	}
+	s.opts.Log.Info("set the upload limit", "caller", subjectOf(auth.ClaimsFrom(r.Context())), "application", application, "mbit", *req.Mbit, "until", edge.UploadUntil)
+	writeJSON(w, http.StatusOK, privateEdgeDtoOf(*edge))
+}
+
 func (s *Server) getEdgePeers(w http.ResponseWriter, r *http.Request) {
 	application := r.PathValue("application")
 	if !domain.IsName(application) {
@@ -817,15 +840,28 @@ func (s *Server) getEdgePeers(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, r, err)
 			return
 		}
+		limit, err := s.opts.Edges.UploadLimit(r.Context(), application)
+		if err != nil {
+			s.writeError(w, r, err)
+			return
+		}
+		revision := set.Revision
+		if limit != nil { // the end of a limit is a change, too
+			revision += fmt.Sprintf("-%d", limit.Mbit)
+			if limit.Until != nil {
+				revision += fmt.Sprintf("-%d", limit.Until.UnixMilli())
+			}
+		}
 		left := time.Until(deadline)
-		if strings.TrimSpace(after) == "" || after != set.Revision || left <= 0 {
+		if strings.TrimSpace(after) == "" || after != revision || left <= 0 {
 			peers := make([]EdgePeerDto, len(set.Peers))
 			for i, p := range set.Peers {
 				peers[i] = edgePeerDtoOf(p)
 			}
 			writeJSON(w, http.StatusOK, EdgePeersDto{
-				Revision: set.Revision,
-				Peers:    peers,
+				Revision:    revision,
+				Peers:       peers,
+				UploadLimit: uploadLimitDtoOf(limit),
 			})
 			return
 		}

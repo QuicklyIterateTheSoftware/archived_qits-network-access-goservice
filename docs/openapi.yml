@@ -68,6 +68,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/EdgePeerDto"
+        uploadLimit:
+          $ref: "#/components/schemas/UploadLimitDto"
     EnrollRequest:
       type: object
       properties:
@@ -242,6 +244,8 @@ components:
           type: array
           items:
             type: string
+        uploadLimit:
+          $ref: "#/components/schemas/UploadLimitDto"
     PrivateEdgeReport:
       type: object
       properties:
@@ -278,6 +282,29 @@ components:
           type: string
         edge:
           $ref: "#/components/schemas/EdgeDto"
+    UploadLimitDto:
+      type: object
+      properties:
+        mbit:
+          description: What the nodes behind one internet address may send together, in Mbit/s
+          type: integer
+          format: int32
+        until:
+          description: When it ends by itself. Left out when it stays until the next change
+          $ref: "#/components/schemas/Instant"
+    UploadLimitRequest:
+      type: object
+      required:
+      - mbit
+      properties:
+        mbit:
+          description: The limit in Mbit/s, 5 to 10000. 0 is no limit.
+          type: integer
+          format: int32
+        seconds:
+          description: How long it is there, up to a day, for example for a measurement. Without it the limit stays.
+          type: integer
+          format: int32
     UUID:
       type: string
       format: uuid
@@ -972,7 +999,7 @@ paths:
         - qits network-access edge
         - qits network-access edge -o json
         output:
-          columns: [application, publicAddress, listenPort, publicKey, tunnelAddress, tunnelCidr, dnsAddress, mtu, domain, announcedAt]
+          columns: [application, publicAddress, listenPort, publicKey, tunnelAddress, tunnelCidr, dnsAddress, mtu, domain, announcedAt, uploadLimit.mbit, uploadLimit.until]
       responses:
         "200":
           description: The edge
@@ -1071,6 +1098,66 @@ paths:
         - qits:admin
         - qits:admin-agent
         - qits:system
+  /network-access/api/private-edges/{application}/upload-limit:
+    put:
+      summary: Limit what the nodes behind one internet address send together over an
+        edge; the edge gets it with its peers
+      operationId: putUploadLimit
+      x-qits-action:
+        version: 1
+        command: network-access upload-limit
+        summary: "Limit what the nodes behind one internet address upload to the platform together, so that one big upload does not cut off the others on that line."
+        notes:
+        - "It counts for each internet address behind which qits-gateway has heard two nodes or more. A node that is alone behind its address has no limit. The first MB of each connection is free."
+        - "The gateway has it within seconds, without a restart, and connections stay. With --seconds it ends by itself, also when the platform cannot be reached then."
+        - "While it brakes, qits-gateway logs `upload limit` every 5 s with the address, the nodes and what each sent: `qits observe query --filter 'body~\"upload limit\"' --since 10m`."
+        - "`qits network-access edge` shows the limit in force."
+        - "HTTP 404: no row for that application. HTTP 400: a number out of bounds."
+        examples:
+        - qits network-access upload-limit qits-gateway --mbit 60 --seconds 600
+        - qits network-access upload-limit qits-gateway --mbit 60
+        - qits network-access upload-limit qits-gateway --mbit 0
+        args:
+          application: { position: 1 }
+          body.mbit: { option: --mbit }
+          body.seconds: { option: --seconds }
+        output:
+          columns: [application, publicAddress, uploadLimit.mbit, uploadLimit.until]
+      parameters:
+      - name: application
+        description: The edge's application, as `edge` names it.
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadLimitRequest"
+        required: true
+      responses:
+        "200":
+          description: The edge with its limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivateEdgeDto"
+        "400":
+          description: A number out of bounds, or a bad application
+        "404":
+          description: No row for this application
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      tags:
+      - Private Edges Resource
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:admin-agent
+        - qits:desk-admin
   /network-access/api/private-edges/{application}/peers:
     get:
       summary: "The ACTIVE peers an edge must hold, and their revision; with after=<revision>,\

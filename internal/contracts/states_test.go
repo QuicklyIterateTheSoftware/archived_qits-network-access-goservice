@@ -2,6 +2,7 @@ package contracts_test
 
 import (
 	"testing"
+	"time"
 
 	"qits.wohlben.eu/qits-network-access-goservice/internal/api"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/domain"
@@ -15,6 +16,7 @@ const (
 	stateAJoinedNode                    = "a joined node"
 	stateATargetToJoin                  = "a target to join behind an announced private edge"
 	stateADevicePeerBehindGateway       = "a device peer behind a gateway that routes the overlay"
+	stateADevicePeerBehindLimit         = "a device peer behind a gateway with an upload limit"
 	stateAWorkstationToConnect          = "a workstation to connect behind an announced private edge"
 	stateADeviceToEnroll                = "a device to enroll behind an announced private edge"
 	stateAnEnrolledDevice               = "an enrolled device peer behind an announced private edge"
@@ -117,6 +119,13 @@ func (s *states) handlers() map[string]func() stateResult {
 			s.env.Clear(s.t)
 			s.env.SeedEdge(s.t)
 			s.env.SeedGateway(s.t)
+			s.env.SeedDevice(s.t, devicePeerID, "laptop", testkit.Key(3), "100.96.0.10", operatorSubject)
+			return stateResult{params: map[string]any{"peerId": devicePeerID}}
+		},
+		stateADevicePeerBehindLimit: func() stateResult {
+			s.env.Clear(s.t)
+			s.env.SeedGateway(s.t)
+			s.env.SeedUploadLimit(s.t, 60, time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC))
 			s.env.SeedDevice(s.t, devicePeerID, "laptop", testkit.Key(3), "100.96.0.10", operatorSubject)
 			return stateResult{params: map[string]any{"peerId": devicePeerID}}
 		},

@@ -397,6 +397,17 @@ func (e *Env) SeedGateway(t testing.TB) {
 	}
 }
 
+// SeedUploadLimit limits the uploads over the gateway of SeedGateway.
+func (e *Env) SeedUploadLimit(t testing.TB, mbit int32, until time.Time) {
+	t.Helper()
+	n, err := store.New(e.Pool).SetUploadLimit(context.Background(), store.SetUploadLimitParams{
+		Application: "qits-gateway", UploadMbit: &mbit, UploadUntil: pgtype.Timestamptz{Time: until, Valid: true},
+	})
+	if err != nil || n != 1 {
+		t.Fatalf("the upload limit: %d rows, %v", n, err)
+	}
+}
+
 func (e *Env) SeedDevice(t testing.TB, id, name, key, tunnelIP, owner string) {
 	t.Helper()
 	e.seedDevice(t, id, name, key, tunnelIP, owner, owner, false)

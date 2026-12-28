@@ -253,7 +253,9 @@ select
     domain,
     announced_at,
     event_id,
-    routed_cidrs
+    routed_cidrs,
+    upload_mbit,
+    upload_until
 from na_private_edge
 where application = $1;
 
@@ -270,7 +272,9 @@ select
     domain,
     announced_at,
     event_id,
-    routed_cidrs
+    routed_cidrs,
+    upload_mbit,
+    upload_until
 from na_private_edge
 order by announced_at desc, application asc
 limit 1;
@@ -304,6 +308,12 @@ set public_key = excluded.public_key,
     announced_at = excluded.announced_at,
     event_id = null,
     routed_cidrs = excluded.routed_cidrs;
+
+-- name: SetUploadLimit :execrows
+update na_private_edge
+set upload_mbit = $2,
+    upload_until = $3
+where application = $1;
 
 -- name: DeletePrivateEdge :execrows
 delete from na_private_edge

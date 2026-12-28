@@ -182,7 +182,9 @@ select
     domain,
     announced_at,
     event_id,
-    routed_cidrs
+    routed_cidrs,
+    upload_mbit,
+    upload_until
 from na_private_edge
 order by announced_at desc, application asc
 limit 1
@@ -204,6 +206,8 @@ func (q *Queries) GetLatestPrivateEdge(ctx context.Context) (NaPrivateEdge, erro
 		&i.AnnouncedAt,
 		&i.EventID,
 		&i.RoutedCidrs,
+		&i.UploadMbit,
+		&i.UploadUntil,
 	)
 	return i, err
 }
@@ -305,7 +309,9 @@ select
     domain,
     announced_at,
     event_id,
-    routed_cidrs
+    routed_cidrs,
+    upload_mbit,
+    upload_until
 from na_private_edge
 where application = $1
 `
@@ -326,6 +332,8 @@ func (q *Queries) GetPrivateEdge(ctx context.Context, application string) (NaPri
 		&i.AnnouncedAt,
 		&i.EventID,
 		&i.RoutedCidrs,
+		&i.UploadMbit,
+		&i.UploadUntil,
 	)
 	return i, err
 }
@@ -848,6 +856,27 @@ func (q *Queries) RevokePeer(ctx context.Context, arg RevokePeerParams) error {
 		arg.RevokeReason,
 	)
 	return err
+}
+
+const setUploadLimit = `-- name: SetUploadLimit :execrows
+update na_private_edge
+set upload_mbit = $2,
+    upload_until = $3
+where application = $1
+`
+
+type SetUploadLimitParams struct {
+	Application string
+	UploadMbit  *int32
+	UploadUntil pgtype.Timestamptz
+}
+
+func (q *Queries) SetUploadLimit(ctx context.Context, arg SetUploadLimitParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUploadLimit, arg.Application, arg.UploadMbit, arg.UploadUntil)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updatePeerConfigRoutedCidrs = `-- name: UpdatePeerConfigRoutedCidrs :exec

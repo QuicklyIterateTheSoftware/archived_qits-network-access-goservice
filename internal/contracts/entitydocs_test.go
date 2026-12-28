@@ -22,7 +22,7 @@ var entityDocs = entitydocs.Options{
 			"getEdgePeers", "enrollPeer", "handOverPeer",
 		),
 		"na_private_edge": entitydocs.Domain(
-			"getPrivateEdge", "reportPrivateEdge", "deletePrivateEdge",
+			"getPrivateEdge", "reportPrivateEdge", "deletePrivateEdge", "putUploadLimit", "getEdgePeers",
 			"getPeers", "getPeer", "createPeer", "claimPeer", "revokePeer", "endMovedPeer",
 			"getPeerConfig", "getPeerAppConfig", "getPeerTunnel",
 			"getNodes", "getNode", "joinNode", "getNodeTunnelAnswer",

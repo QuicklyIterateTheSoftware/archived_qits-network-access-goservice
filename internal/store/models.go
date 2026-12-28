@@ -50,4 +50,6 @@ type NaPrivateEdge struct {
 	AnnouncedAt   pgtype.Timestamptz
 	EventID       pgtype.UUID
 	RoutedCidrs   *string
+	UploadMbit    *int32
+	UploadUntil   pgtype.Timestamptz
 }
