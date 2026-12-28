@@ -196,7 +196,8 @@ func TestEveryCallHasAPact(t *testing.T) {
 	contracts.Guard(t, contracts.GuardOptions{
 		Pacts: ownPacts(t),
 		Excluded: map[string]string{
-			"cmd/qits-node-tunnel.joiner.post": "Remote node CLI helper calling this service's own POST /network-access/api/nodes/{targetId}/join, not a server outbound call",
+			"cmd/qits-node-tunnel.joiner.post":       "Remote node CLI helper calling this service's own POST /network-access/api/nodes/{targetId}/join, not a server outbound call",
+			"cmd/qits-node-tunnel.joiner.postRedeem": "Remote node CLI helper redeeming a bootstrap token at qits-onboarding, not a server outbound call",
 		},
 	})
 }

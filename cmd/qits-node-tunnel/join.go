@@ -163,7 +163,7 @@ func (j *joiner) join(args []string, env func(string) string) int {
 }
 
 // preflight runs before anything is registered: a peer nobody can bring up would only hold an
-// address.
+// address. Shared by join and redeem.
 func (j *joiner) preflight() int {
 	if !j.systemd() {
 		message := "this host does not run systemd, so qits-node-tunnel cannot keep the tunnel up"

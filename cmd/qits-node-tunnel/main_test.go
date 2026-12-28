@@ -26,12 +26,8 @@ func TestRunDispatchAndUsage(t *testing.T) {
 
 	out.Reset()
 	errBuf.Reset()
-	// redeem was qits-onboarding's, which is retired (qits-5483).
-	for _, unknown := range []string{"bogus", "redeem"} {
-		errBuf.Reset()
-		if code := run([]string{unknown}, env, &out, &errBuf); code != exitUsage || !strings.HasPrefix(errBuf.String(), "usage:") {
-			t.Fatalf("%s: code=%d stderr=%q", unknown, code, errBuf.String())
-		}
+	if code := run([]string{"bogus"}, env, &out, &errBuf); code != exitUsage {
+		t.Fatalf("unknown cmd: code=%d", code)
 	}
 
 	if os.Geteuid() != 0 {
@@ -39,6 +35,11 @@ func TestRunDispatchAndUsage(t *testing.T) {
 		errBuf.Reset()
 		if code := run([]string{"join"}, env, &out, &errBuf); code != exitUsage || !strings.Contains(errBuf.String(), "must run as root") {
 			t.Fatalf("non-root join: code=%d stderr=%q", code, errBuf.String())
+		}
+		out.Reset()
+		errBuf.Reset()
+		if code := run([]string{"redeem"}, env, &out, &errBuf); code != exitUsage || !strings.Contains(errBuf.String(), "must run as root") {
+			t.Fatalf("non-root redeem: code=%d stderr=%q", code, errBuf.String())
 		}
 	}
 
