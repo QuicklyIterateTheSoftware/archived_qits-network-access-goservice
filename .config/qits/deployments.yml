@@ -26,3 +26,8 @@ resources: postgresql:db, postgresql:eventstream:qits_network_access_goservice_e
 tls: wildcard
 ingress: direct
 certificate_reload: memory
+
+# To lower below 2026.1228.103657, first run "qits devices entrance off" and confirm every phone
+# returned to the old VPN and no moved phone remains in "qits devices list".
+rollback_floor: 2026.1228.103657
+rollback_floor_reason: required to end a moved phone entry as MOVED without signing it out (qits-5348); also never below qits-5391 (2026.1226.135234)
