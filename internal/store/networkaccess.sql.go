@@ -797,6 +797,16 @@ func (q *Queries) LockPublicKey(ctx context.Context, publicKey string) error {
 	return err
 }
 
+const lockTunnelIPPool = `-- name: LockTunnelIPPool :exec
+select pg_advisory_xact_lock(hashtextextended('na_peer_tunnel_ip:' || current_schema(), 0))
+`
+
+// Tunnel address choices wait their turn on this schema, until the transaction ends.
+func (q *Queries) LockTunnelIPPool(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockTunnelIPPool)
+	return err
+}
+
 const markNodeDeleted = `-- name: MarkNodeDeleted :exec
 update na_node
 set deleted_at = $2

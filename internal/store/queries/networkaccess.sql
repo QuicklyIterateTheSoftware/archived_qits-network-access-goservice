@@ -80,6 +80,10 @@ where public_key = $1 and status = 'ACTIVE';
 -- Enrollments of one key wait for each other, until the transaction ends.
 select pg_advisory_xact_lock(hashtextextended('na_peer:' || sqlc.arg('public_key')::text, 0));
 
+-- name: LockTunnelIPPool :exec
+-- Tunnel address choices wait their turn on this schema, until the transaction ends.
+select pg_advisory_xact_lock(hashtextextended('na_peer_tunnel_ip:' || current_schema(), 0));
+
 -- name: ListDevicePeersOfOwnerAndKey :many
 -- The active one first. At most one is.
 select

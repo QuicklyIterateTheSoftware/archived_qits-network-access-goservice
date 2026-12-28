@@ -233,8 +233,9 @@ func (r *PeerRegistry) ServedConfig(ctx context.Context, peerID string, edge Pri
 
 // --- writes ---
 
-// RegisterDevice registers a DEVICE peer at the lowest free tunnel address, retrying
-// address-index races up to allocationAttempts times.
+// RegisterDevice registers a DEVICE peer at the lowest free tunnel address, serializing
+// address allocation with LockTunnelIPPool and retrying address-index races up to
+// allocationAttempts times as a fallback.
 func (r *PeerRegistry) RegisterDevice(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string) (Peer, error) {
 	return r.register(ctx, name, publicKey, management, owner, caller, false)
 }
@@ -330,6 +331,10 @@ func (r *PeerRegistry) insertDevice(ctx context.Context, name, publicKey string,
 		return Peer{}, false, err
 	} else if n > 0 {
 		return Peer{}, false, conflictOf(CodeNameTaken, errDuplicateName)
+	}
+
+	if err := q.LockTunnelIPPool(ctx); err != nil {
+		return Peer{}, false, err
 	}
 
 	ip, err := r.nextAddress(ctx, q)
@@ -559,6 +564,10 @@ func (r *PeerRegistry) insertNode(ctx context.Context, targetID, name, publicKey
 		return Peer{}, nil, false, err
 	} else if n > 0 {
 		return Peer{}, nil, false, Conflict(errDuplicateKey)
+	}
+
+	if err := q.LockTunnelIPPool(ctx); err != nil {
+		return Peer{}, nil, false, err
 	}
 
 	var kept string

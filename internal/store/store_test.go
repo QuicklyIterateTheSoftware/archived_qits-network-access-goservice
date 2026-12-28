@@ -79,6 +79,9 @@ func TestQueriesFullCRUD(t *testing.T) {
 	}
 
 	// Peers: insert device & node peers, counts, lists, updates, revoke.
+	if err := tq.LockTunnelIPPool(ctx); err != nil {
+		t.Fatalf("LockTunnelIPPool: %v", err)
+	}
 	owner := "user-1"
 	peer1 := uuid.New()
 	peer1PG := pgtype.UUID{Bytes: peer1, Valid: true}
