@@ -91,7 +91,7 @@ func TestAuthAndHelpersEdgeCases(t *testing.T) {
 		{domain.BadRequest("b"), http.StatusBadRequest},
 		{domain.Forbidden("f"), http.StatusForbidden},
 		{domain.NotFound("n"), http.StatusNotFound},
-		{domain.Conflict("c").WithCode(domain.CodeTaken), http.StatusConflict},
+		{domain.Conflict("c").WithCode(domain.CodeNameTaken), http.StatusConflict},
 		{domain.Unavailable("u"), http.StatusServiceUnavailable},
 		{&domain.Error{Kind: 99, Message: "weird"}, http.StatusInternalServerError},
 		{errors.New("db down"), http.StatusInternalServerError},

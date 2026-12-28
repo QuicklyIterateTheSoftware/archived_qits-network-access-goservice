@@ -273,22 +273,6 @@
           }
         },
         {
-          "operationId": "handOverPeer",
-          "method": "POST",
-          "path": "/network-access/api/enrollments/{peerId}/owner",
-          "body": {
-            "ownerUserId": "8d2e3f4a-5b6c-4d7e-9f80-a1b2c3d4e5f6"
-          },
-          "status": 409,
-          "file": "a-device-peer-behind-an-announced-private-edge/handOverPeer.json",
-          "frozen": {
-            "ids": [],
-            "instants": [],
-            "strings": [],
-            "listFilteredTo": null
-          }
-        },
-        {
           "operationId": "revokePeer",
           "method": "POST",
           "path": "/network-access/api/peers/{peerId}/revoke",
@@ -431,54 +415,6 @@
               "file": "a-device-qits-idp-enrolled-behind-an-announced-private-edge/revokePeer.PeerRevoked.json",
               "frozen": {
                 "ids": [
-                  "$.peerId"
-                ],
-                "instants": [],
-                "strings": []
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "a device to enroll behind an announced private edge",
-      "slug": "a-device-to-enroll-behind-an-announced-private-edge",
-      "params": {
-        "ownerUserId": "00000000-0000-4000-8000-000000000001",
-        "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
-      },
-      "dependsOn": [],
-      "operations": [
-        {
-          "operationId": "enrollPeer",
-          "method": "POST",
-          "path": "/network-access/api/enrollments",
-          "body": {
-            "ownerUserId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
-            "name": "phone",
-            "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
-          },
-          "status": 201,
-          "file": "a-device-to-enroll-behind-an-announced-private-edge/enrollPeer.json",
-          "frozen": {
-            "ids": [
-              "$.peerId"
-            ],
-            "instants": [],
-            "strings": [],
-            "listFilteredTo": null
-          },
-          "publishes": [
-            "PeerRegistered"
-          ],
-          "events": [
-            {
-              "name": "PeerRegistered",
-              "file": "a-device-to-enroll-behind-an-announced-private-edge/enrollPeer.PeerRegistered.json",
-              "frozen": {
-                "ids": [
-                  "$.ownerUserId",
                   "$.peerId"
                 ],
                 "instants": [],
@@ -923,11 +859,10 @@
       ]
     },
     {
-      "name": "an enrolled device peer asked about by a service client other than qits-onboarding",
-      "slug": "an-enrolled-device-peer-asked-about-by-a-service-client-other-than-qits-onboarding",
+      "name": "a device to enroll, asked for by a service client other than qits-idp",
+      "slug": "a-device-to-enroll-asked-for-by-a-service-client-other-than-qits-idp",
       "params": {
         "ownerUserId": "00000000-0000-4000-8000-000000000001",
-        "peerId": "00000000-0000-4000-8000-000000000002",
         "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
       },
       "dependsOn": [],
@@ -942,77 +877,10 @@
             "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
           },
           "status": 403,
-          "file": "an-enrolled-device-peer-asked-about-by-a-service-client-other-than-qits-onboarding/enrollPeer.json",
+          "file": "a-device-to-enroll-asked-for-by-a-service-client-other-than-qits-idp/enrollPeer.json",
           "frozen": {
             "ids": [],
             "instants": [],
-            "strings": [],
-            "listFilteredTo": null
-          }
-        },
-        {
-          "operationId": "handOverPeer",
-          "method": "POST",
-          "path": "/network-access/api/enrollments/{peerId}/owner",
-          "body": {
-            "ownerUserId": "8d2e3f4a-5b6c-4d7e-9f80-a1b2c3d4e5f6"
-          },
-          "status": 403,
-          "file": "an-enrolled-device-peer-asked-about-by-a-service-client-other-than-qits-onboarding/handOverPeer.json",
-          "frozen": {
-            "ids": [],
-            "instants": [],
-            "strings": [],
-            "listFilteredTo": null
-          }
-        }
-      ]
-    },
-    {
-      "name": "an enrolled device peer behind an announced private edge",
-      "slug": "an-enrolled-device-peer-behind-an-announced-private-edge",
-      "params": {
-        "ownerUserId": "00000000-0000-4000-8000-000000000001",
-        "peerId": "00000000-0000-4000-8000-000000000002",
-        "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
-      },
-      "dependsOn": [],
-      "operations": [
-        {
-          "operationId": "enrollPeer",
-          "method": "POST",
-          "path": "/network-access/api/enrollments",
-          "body": {
-            "ownerUserId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
-            "name": "phone",
-            "publicKey": "AAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
-          },
-          "status": 409,
-          "file": "an-enrolled-device-peer-behind-an-announced-private-edge/enrollPeer.json",
-          "frozen": {
-            "ids": [],
-            "instants": [],
-            "strings": [],
-            "listFilteredTo": null
-          }
-        },
-        {
-          "operationId": "handOverPeer",
-          "method": "POST",
-          "path": "/network-access/api/enrollments/{peerId}/owner",
-          "body": {
-            "ownerUserId": "8d2e3f4a-5b6c-4d7e-9f80-a1b2c3d4e5f6"
-          },
-          "status": 200,
-          "file": "an-enrolled-device-peer-behind-an-announced-private-edge/handOverPeer.json",
-          "frozen": {
-            "ids": [
-              "$.id",
-              "$.ownerUserId"
-            ],
-            "instants": [
-              "$.createdAt"
-            ],
             "strings": [],
             "listFilteredTo": null
           }

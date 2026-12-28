@@ -108,11 +108,6 @@ select count(*)
 from na_peer
 where owner_user_id = $1 and name = $2 and status = 'ACTIVE';
 
--- name: CountActivePeerByOwnerAndNameExcluding :one
-select count(*)
-from na_peer
-where owner_user_id = $1 and name = $2 and status = 'ACTIVE' and id <> $3;
-
 -- name: CountActivePeerByTunnelIP :one
 select count(*)
 from na_peer
@@ -194,11 +189,6 @@ insert into na_peer (
 -- name: UpdatePeerManagement :exec
 update na_peer
 set management = $2
-where id = $1;
-
--- name: UpdatePeerOwner :exec
-update na_peer
-set owner_user_id = $2
 where id = $1;
 
 -- name: LockPeer :exec

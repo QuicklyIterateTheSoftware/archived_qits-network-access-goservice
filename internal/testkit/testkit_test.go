@@ -80,7 +80,7 @@ func TestKitHelpersAndFixtureLifecycle(t *testing.T) {
 	env.SeedEdge(t)
 	env.SeedGateway(t)
 	env.SeedDevice(t, uuid.NewString(), "dev1", testkit.Key(20), "100.96.0.20", "user-1")
-	env.SeedEnrolledDevice(t, uuid.NewString(), "dev2", testkit.Key(21), "100.96.0.21", "user-1")
+	env.SeedDevice(t, uuid.NewString(), "dev2", testkit.Key(21), "100.96.0.21", "user-1")
 	env.SeedNode(t, uuid.NewString(), "node1", uuid.NewString(), testkit.Key(22), "100.96.0.22")
 	env.Clear(t)
 }

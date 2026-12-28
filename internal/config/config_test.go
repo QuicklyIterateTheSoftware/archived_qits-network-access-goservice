@@ -14,7 +14,6 @@ func clearConfigEnv(t *testing.T) {
 		"QITS_TLS_ADDR",
 		"QITS_NETWORK_ACCESS_TUNNEL_CIDR",
 		"QITS_NETWORK_ACCESS_TUNNEL_FIRST_HOST",
-		"QITS_NETWORK_ACCESS_ONBOARDING_APPLICATION",
 		"QITS_NETWORK_ACCESS_SYSTEM_URL",
 		"QITS_NETWORK_ACCESS_IDP_URL",
 		"QITS_NETWORK_ACCESS_NODE_TUNNEL_PATH",
@@ -48,9 +47,6 @@ func TestLoadDefaultsFromDomain(t *testing.T) {
 	if cfg.TunnelCIDR != "100.96.0.0/24" || cfg.TunnelFirstHost != 10 {
 		t.Fatalf("unexpected tunnel: %+v", cfg)
 	}
-	if cfg.OnboardingApplication != "qits-onboarding" {
-		t.Fatalf("unexpected onboarding app: %q", cfg.OnboardingApplication)
-	}
 	if cfg.IdpApplication != "qits-idp-goservice" {
 		t.Fatalf("unexpected idp app: %q", cfg.IdpApplication)
 	}
@@ -78,7 +74,6 @@ func TestLoadExplicitOverridesAndDevFallbackVersion(t *testing.T) {
 	t.Setenv("QITS_TLS_ADDR", "127.0.0.1:8443")
 	t.Setenv("QITS_NETWORK_ACCESS_TUNNEL_CIDR", "100.97.0.0/24")
 	t.Setenv("QITS_NETWORK_ACCESS_TUNNEL_FIRST_HOST", "25")
-	t.Setenv("QITS_NETWORK_ACCESS_ONBOARDING_APPLICATION", "qits-onboarding-custom")
 	t.Setenv("QITS_NETWORK_ACCESS_SYSTEM_URL", "http://sys.internal:8080/")
 	t.Setenv("QITS_NETWORK_ACCESS_IDP_URL", "http://idp.internal:8080///")
 	t.Setenv("QITS_NETWORK_ACCESS_NODE_TUNNEL_PATH", "/tmp/node-tunnel")
@@ -137,10 +132,6 @@ func TestLoadValidationErrors(t *testing.T) {
 		{
 			name: "missing companion image and domain",
 			env:  map[string]string{"QITS_NETWORK_ACCESS_SYSTEM_URL": "http://sys", "QITS_NETWORK_ACCESS_IDP_URL": "http://idp"},
-		},
-		{
-			name: "one service for two parts",
-			env:  map[string]string{"QITS_DOMAIN": "example.test", "QITS_NETWORK_ACCESS_IDP_APPLICATION": "qits-onboarding"},
 		},
 		{
 			name: "invalid db retry deadline",

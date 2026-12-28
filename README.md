@@ -37,15 +37,16 @@ internet address send to the platform together (nodes-47): a big upload from one
 
 ## Who enrolls devices for others
 
-`POST /network-access/api/enrollments` registers a device for the owner that the caller names. Two service
-clients may call it, each only with its own bearer (`dev-<application>`, no `act`):
+`POST /network-access/api/enrollments` registers a device for the owner that the caller names. Only qits-idp may
+call it (`QITS_NETWORK_ACCESS_IDP_APPLICATION`, `qits-idp-goservice`, qits-5479), with its own bearer
+(`dev-<application>`, no `act`). qits-onboarding could too until it was retired (qits-5483). What it enrolled has
+`na_peer.enrolled` still, which nothing reads any more.
 
-| | qits-onboarding (`QITS_NETWORK_ACCESS_ONBOARDING_APPLICATION`) | qits-idp (`QITS_NETWORK_ACCESS_IDP_APPLICATION`, `qits-idp-goservice`), qits-5479 |
-|---|---|---|
-| The same owner and key again | 409 `taken` | 201 with the device that is there, whatever the name: the answer before may have been lost |
-| The same owner and key, revoked | a new device | 409 `revoked`: a device that was removed does not come back by itself |
-| Another conflict | 409 `taken` | 409 `name-taken`, `key-taken` or `full` |
-| Hand it to another owner (`POST …/{peerId}/owner`) | yes, what it enrolled | no, and qits-onboarding cannot hand over what qits-idp enrolled |
+| qits-idp asks for | It gets |
+|---|---|
+| The same owner and key again | 201 with the device that is there, whatever the name: the answer before may have been lost |
+| The same owner and key, revoked | 409 `revoked`: a device that was removed does not come back by itself |
+| Another conflict | 409 `name-taken`, `key-taken` or `full` |
 
 qits-idp takes a device away as any `qits:system` client can: `GET /network-access/api/peers?owner=…&status=ACTIVE`,
 then `POST /network-access/api/peers/{peerId}/revoke`.

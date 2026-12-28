@@ -77,10 +77,10 @@ func TestConsumerPacts(t *testing.T) {
 					case strings.HasPrefix(p, "/network-access/api/private-edges/") && !strings.HasSuffix(p, "/upload-limit") && (r.Method == http.MethodPut || strings.HasSuffix(p, "/peers")):
 						caller = "qits-gateway"
 					case strings.HasSuffix(p, "/moved"): // only a service may
-						caller = "qits-onboarding"
+						caller = "qits-idp-goservice"
 					case strings.HasPrefix(p, "/network-access/api/enrollments"):
 						if caller == "" {
-							caller = "qits-onboarding"
+							caller = "qits-idp-goservice"
 						}
 					}
 					r.Header.Set("Authorization", s.bearerForApp(caller))
@@ -196,8 +196,7 @@ func TestEveryCallHasAPact(t *testing.T) {
 	contracts.Guard(t, contracts.GuardOptions{
 		Pacts: ownPacts(t),
 		Excluded: map[string]string{
-			"cmd/qits-node-tunnel.joiner.post":       "Remote node CLI helper calling this service's own POST /network-access/api/nodes/{targetId}/join, not a server outbound call",
-			"cmd/qits-node-tunnel.joiner.postRedeem": "Remote node CLI helper redeeming a bootstrap token at qits-onboarding, not a server outbound call",
+			"cmd/qits-node-tunnel.joiner.post": "Remote node CLI helper calling this service's own POST /network-access/api/nodes/{targetId}/join, not a server outbound call",
 		},
 	})
 }

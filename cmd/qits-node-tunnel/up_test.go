@@ -226,28 +226,13 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 		}
 	}
 
-	// postRedeem error paths: invalid URL, invalid 201 JSON, read error
+	// post error paths: invalid URL, read error
 	jHTTP := newJoiner(&out, &errBuf)
-	if _, code := jHTTP.postRedeem("://bad-url", redeemRequest{Token: "sec"}); code != exitUsage {
-		t.Fatalf("postRedeem bad url = %d, want %d", code, exitUsage)
-	}
-	jBad201 := &joiner{
-		client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: http.StatusCreated, Body: io.NopCloser(strings.NewReader(`{not-json`))}, nil
-		})},
-		stdout: &out, stderr: &errBuf,
-	}
-	if _, code := jBad201.postRedeem("http://example.test/redeem", redeemRequest{Token: "sec"}); code != exitFailed {
-		t.Fatalf("postRedeem bad 201 = %d, want %d", code, exitFailed)
-	}
 	jReadErr := &joiner{
 		client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: http.StatusCreated, Body: io.NopCloser(errBodyReader{})}, nil
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(errBodyReader{})}, nil
 		})},
 		stdout: &out, stderr: &errBuf,
-	}
-	if _, code := jReadErr.postRedeem("http://example.test/redeem", redeemRequest{Token: "sec"}); code != exitRefused {
-		t.Fatalf("postRedeem read err = %d, want %d", code, exitRefused)
 	}
 	if _, code := jReadErr.post("http://example.test/join", "tok", joinRequest{}); code != exitRefused {
 		t.Fatalf("post read err = %d, want %d", code, exitRefused)
@@ -270,14 +255,14 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 	if _, code := jStatus(http.StatusInternalServerError, `{"message":"boom"}`).post("http://example.test/join", "tok", joinRequest{}); code != exitRefused {
 		t.Fatalf("post 500 = %d, want %d", code, exitRefused)
 	}
-	if _, code := jStatus(http.StatusInternalServerError, `plain error`).postRedeem("http://example.test/redeem", redeemRequest{Token: "sec"}); code != exitRefused {
-		t.Fatalf("postRedeem 500 = %d, want %d", code, exitRefused)
+	if _, code := jStatus(http.StatusInternalServerError, `plain error`).post("http://example.test/join", "tok", joinRequest{}); code != exitRefused {
+		t.Fatalf("post 500 without json = %d, want %d", code, exitRefused)
 	}
 	// linkTowards IPv6 & unspec address
 	_, _, _, _ = linkTowards(netip.MustParseAddr("127.0.0.1"))
 	_, _, _, _ = linkTowards(netip.MustParseAddr("::1"))
 
-	// shortHostname error, redact timeout, join/redeem error paths (nodeKey fail & install fail & bad flags)
+	// shortHostname error, redact timeout, join error paths (nodeKey fail & install fail)
 	jHostErr := &joiner{hostname: func() (string, error) { return "", errors.New("no host") }}
 	if got := jHostErr.shortHostname(); got != "" {
 		t.Fatalf("shortHostname err = %q", got)
@@ -287,10 +272,6 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 	}
 	tunFile := filepath.Join(t.TempDir(), "tun")
 	_ = os.WriteFile(tunFile, nil, 0o600)
-	jRedeemBadFlag := &joiner{stdout: &out, stderr: &errBuf}
-	if code := jRedeemBadFlag.redeem([]string{"--unknown"}, func(string) string { return "" }); code != exitUsage {
-		t.Fatalf("redeem bad flag = %d", code)
-	}
 	jKeyFail := &joiner{
 		dir:      badDir,
 		systemd:  func() bool { return true },
@@ -302,10 +283,7 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 	if code := jKeyFail.join([]string{"--url", "http://example.test", "--target", "t1"}, func(string) string { return "tok" }); code != exitFailed {
 		t.Fatalf("join key fail = %d", code)
 	}
-	if code := jKeyFail.redeem([]string{"--url", "http://example.test", "--token", "tok"}, func(string) string { return "" }); code != exitFailed {
-		t.Fatalf("redeem key fail = %d", code)
-	}
-	// install fail path inside join and redeem
+	// install fail path inside join
 	okJSON, _ := json.Marshal(tunCfg)
 	jInstFail := &joiner{
 		dir:      t.TempDir(),
@@ -313,21 +291,14 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 		systemd:  func() bool { return true },
 		tunPath:  tunFile,
 		hostname: func() (string, error) { return "ws", nil },
-		client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-			status := http.StatusOK
-			if strings.HasSuffix(r.URL.Path, "/redeem") {
-				status = http.StatusCreated
-			}
-			return &http.Response{StatusCode: status, Body: io.NopCloser(bytes.NewReader(okJSON))}, nil
+		client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(okJSON))}, nil
 		})},
 		stdout: &out,
 		stderr: &errBuf,
 	}
 	if code := jInstFail.join([]string{"--url", "http://example.test", "--target", "t1"}, func(string) string { return "tok" }); code != exitFailed {
 		t.Fatalf("join install fail = %d", code)
-	}
-	if code := jInstFail.redeem([]string{"--url", "http://example.test", "--token", "tok"}, func(string) string { return "" }); code != exitFailed {
-		t.Fatalf("redeem install fail = %d", code)
 	}
 }
 

@@ -147,10 +147,6 @@ type EnrollRequest struct {
 	Management  *string `json:"management,omitempty"`
 }
 
-type HandOverRequest struct {
-	OwnerUserID string `json:"ownerUserId"`
-}
-
 type ErrorBody struct {
 	Message string `json:"message"`
 	Error   string `json:"error,omitempty"`
