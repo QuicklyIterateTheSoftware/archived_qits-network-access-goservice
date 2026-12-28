@@ -75,15 +75,20 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 	}
 
 	// Save & restore hooks
-	origCreate, origIface, origApply, origMTU, origResDir, origRun := createTUN, ifaceByName, applyLink, applyMTU, resolveDir, runCommand
+	origCreate, origIface, origApply, origMTU, origRoute, origResDir, origRun := createTUN, ifaceByName, applyLink, applyMTU, routeLink, resolveDir, runCommand
 	origHandshake := lastHandshake
 	t.Cleanup(func() {
-		createTUN, ifaceByName, applyLink, applyMTU, resolveDir, runCommand = origCreate, origIface, origApply, origMTU, origResDir, origRun
+		createTUN, ifaceByName, applyLink, applyMTU, routeLink, resolveDir, runCommand = origCreate, origIface, origApply, origMTU, origRoute, origResDir, origRun
 		lastHandshake = origHandshake
 	})
 
 	// Error creating TUN
-	createTUN = func(string, int) (tun.Device, error) { return nil, errors.New("no tun") }
+	createTUN = func(_ string, mtu int) (tun.Device, error) {
+		if mtu != maxNodeMTU {
+			t.Errorf("createTUN mtu = %d, want %d", mtu, maxNodeMTU)
+		}
+		return nil, errors.New("no tun")
+	}
 	if err := up(dir, &logBuf); err == nil || !strings.Contains(err.Error(), "create TUN") {
 		t.Fatalf("expected create TUN error, got %v", err)
 	}
@@ -226,28 +231,13 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 		}
 	}
 
-	// postRedeem error paths: invalid URL, invalid 201 JSON, read error
+	// post error paths: invalid URL, read error, invalid 200 JSON, 500 JSON error
 	jHTTP := newJoiner(&out, &errBuf)
-	if _, code := jHTTP.postRedeem("://bad-url", redeemRequest{Token: "sec"}); code != exitUsage {
-		t.Fatalf("postRedeem bad url = %d, want %d", code, exitUsage)
-	}
-	jBad201 := &joiner{
-		client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: http.StatusCreated, Body: io.NopCloser(strings.NewReader(`{not-json`))}, nil
-		})},
-		stdout: &out, stderr: &errBuf,
-	}
-	if _, code := jBad201.postRedeem("http://example.test/redeem", redeemRequest{Token: "sec"}); code != exitFailed {
-		t.Fatalf("postRedeem bad 201 = %d, want %d", code, exitFailed)
-	}
 	jReadErr := &joiner{
 		client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: http.StatusCreated, Body: io.NopCloser(errBodyReader{})}, nil
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(errBodyReader{})}, nil
 		})},
 		stdout: &out, stderr: &errBuf,
-	}
-	if _, code := jReadErr.postRedeem("http://example.test/redeem", redeemRequest{Token: "sec"}); code != exitRefused {
-		t.Fatalf("postRedeem read err = %d, want %d", code, exitRefused)
 	}
 	if _, code := jReadErr.post("http://example.test/join", "tok", joinRequest{}); code != exitRefused {
 		t.Fatalf("post read err = %d, want %d", code, exitRefused)
@@ -255,7 +245,7 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 	if _, code := jHTTP.post("://bad-url", "tok", joinRequest{}); code != exitUsage {
 		t.Fatalf("post bad url = %d, want %d", code, exitUsage)
 	}
-	// post with 500 JSON error body & non-JSON error body, plus invalid 200 JSON body
+	// post with 500 JSON error body & invalid 200 JSON body
 	jStatus := func(status int, body string) *joiner {
 		return &joiner{
 			client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
@@ -270,14 +260,11 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 	if _, code := jStatus(http.StatusInternalServerError, `{"message":"boom"}`).post("http://example.test/join", "tok", joinRequest{}); code != exitRefused {
 		t.Fatalf("post 500 = %d, want %d", code, exitRefused)
 	}
-	if _, code := jStatus(http.StatusInternalServerError, `plain error`).postRedeem("http://example.test/redeem", redeemRequest{Token: "sec"}); code != exitRefused {
-		t.Fatalf("postRedeem 500 = %d, want %d", code, exitRefused)
-	}
 	// linkTowards IPv6 & unspec address
 	_, _, _, _ = linkTowards(netip.MustParseAddr("127.0.0.1"))
 	_, _, _, _ = linkTowards(netip.MustParseAddr("::1"))
 
-	// shortHostname error, redact timeout, join/redeem error paths (nodeKey fail & install fail & bad flags)
+	// shortHostname error, redact timeout, join error paths (nodeKey fail & install fail)
 	jHostErr := &joiner{hostname: func() (string, error) { return "", errors.New("no host") }}
 	if got := jHostErr.shortHostname(); got != "" {
 		t.Fatalf("shortHostname err = %q", got)
@@ -287,10 +274,6 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 	}
 	tunFile := filepath.Join(t.TempDir(), "tun")
 	_ = os.WriteFile(tunFile, nil, 0o600)
-	jRedeemBadFlag := &joiner{stdout: &out, stderr: &errBuf}
-	if code := jRedeemBadFlag.redeem([]string{"--unknown"}, func(string) string { return "" }); code != exitUsage {
-		t.Fatalf("redeem bad flag = %d", code)
-	}
 	jKeyFail := &joiner{
 		dir:      badDir,
 		systemd:  func() bool { return true },
@@ -302,10 +285,7 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 	if code := jKeyFail.join([]string{"--url", "http://example.test", "--target", "t1"}, func(string) string { return "tok" }); code != exitFailed {
 		t.Fatalf("join key fail = %d", code)
 	}
-	if code := jKeyFail.redeem([]string{"--url", "http://example.test", "--token", "tok"}, func(string) string { return "" }); code != exitFailed {
-		t.Fatalf("redeem key fail = %d", code)
-	}
-	// install fail path inside join and redeem
+	// install fail path inside join
 	okJSON, _ := json.Marshal(tunCfg)
 	jInstFail := &joiner{
 		dir:      t.TempDir(),
@@ -314,11 +294,7 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 		tunPath:  tunFile,
 		hostname: func() (string, error) { return "ws", nil },
 		client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-			status := http.StatusOK
-			if strings.HasSuffix(r.URL.Path, "/redeem") {
-				status = http.StatusCreated
-			}
-			return &http.Response{StatusCode: status, Body: io.NopCloser(bytes.NewReader(okJSON))}, nil
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(okJSON))}, nil
 		})},
 		stdout: &out,
 		stderr: &errBuf,
@@ -326,8 +302,71 @@ func TestUpLifecycleAndSplitDNS(t *testing.T) {
 	if code := jInstFail.join([]string{"--url", "http://example.test", "--target", "t1"}, func(string) string { return "tok" }); code != exitFailed {
 		t.Fatalf("join install fail = %d", code)
 	}
-	if code := jInstFail.redeem([]string{"--url", "http://example.test", "--token", "tok"}, func(string) string { return "" }); code != exitFailed {
-		t.Fatalf("redeem install fail = %d", code)
+}
+
+func TestUpCapsNodeMTUAt1280(t *testing.T) {
+	dir := t.TempDir()
+	edgePriv, err := keys.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	edgePub, err := edgePriv.Public()
+	if err != nil {
+		t.Fatal(err)
+	}
+	priv, err := keys.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "private.key"), []byte(priv.Base64()+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tunCfg := tunnel.Tunnel{
+		PeerID:   "peer-1",
+		TunnelIP: "100.96.0.10",
+		Edge: tunnel.Edge{
+			PublicKey:     edgePub.Base64(),
+			PublicAddress: "127.0.0.1",
+			ListenPort:    47812,
+			TunnelCIDR:    "100.96.0.0/24",
+			DNSAddress:    "100.96.0.1",
+			MTU:           1380,
+			Domain:        "example.test",
+			RoutedCIDRs:   []string{"10.231.0.0/20"},
+		},
+	}
+	if err := tunnel.Save(filepath.Join(dir, "tunnel.json"), tunCfg); err != nil {
+		t.Fatal(err)
+	}
+
+	origCreate, origRoute := createTUN, routeLink
+	t.Cleanup(func() { createTUN, routeLink = origCreate, origRoute })
+
+	for _, tc := range []struct {
+		name    string
+		linkMTU int
+		linkErr error
+		wantMTU int
+	}{
+		{"1500 NIC capped at 1280", 1500, nil, 1280},
+		{"small link still lowers below 1280", 1300, nil, 1220},
+		{"unknown link falls back to 1280", 0, errors.New("no route"), 1280},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotMTU int
+			routeLink = func(netip.Addr) (int, string, int, error) {
+				return 2, "eth0", tc.linkMTU, tc.linkErr
+			}
+			createTUN = func(_ string, mtu int) (tun.Device, error) {
+				gotMTU = mtu
+				return nil, errors.New("stop after MTU check")
+			}
+			var logBuf bytes.Buffer
+			_ = up(dir, &logBuf)
+			if gotMTU != tc.wantMTU {
+				t.Fatalf("createTUN MTU = %d, want %d (log: %q)", gotMTU, tc.wantMTU, logBuf.String())
+			}
+		})
 	}
 }
 

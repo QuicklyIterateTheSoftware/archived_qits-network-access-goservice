@@ -172,6 +172,35 @@ func TestTheWatchSetsAChangedMTUOnlyAndKeepsItOnErrors(t *testing.T) {
 	step("the link grows back", 1380, []int{1300, 1380}, "qits0 mtu 1380 (edge 1380, wlan0 1500 - 80)\n")
 }
 
+func TestTheWatchWithCappedEdgeKeeps1280CapAndLowersOnSmallLink(t *testing.T) {
+	var log strings.Builder
+	var applied []int
+	linkMTU := 1500
+	w := &mtuWatch{
+		edge: min(1380, maxNodeMTU), current: maxNodeMTU, log: &log,
+		measure: func() (string, int, error) { return "eth0", linkMTU, nil },
+		apply: func(mtu int) error {
+			applied = append(applied, mtu)
+			return nil
+		},
+	}
+
+	w.recompute()
+	if w.current != 1280 || len(applied) != 0 {
+		t.Fatalf("1500 link: current %d, applied %v; want 1280, []", w.current, applied)
+	}
+	linkMTU = 1300
+	w.recompute()
+	if w.current != 1220 || !slices.Equal(applied, []int{1220}) {
+		t.Fatalf("1300 link: current %d, applied %v; want 1220, [1220]", w.current, applied)
+	}
+	linkMTU = 1500
+	w.recompute()
+	if w.current != 1280 || !slices.Equal(applied, []int{1220, 1280}) {
+		t.Fatalf("1500 link restored: current %d, applied %v; want 1280, [1220 1280]", w.current, applied)
+	}
+}
+
 // A route lookup and a link watch need no privilege, so both run for real here, against
 // loopback.
 func TestTheLinkTowardsLoopbackIsLo(t *testing.T) {

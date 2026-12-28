@@ -28,12 +28,18 @@ import (
 // ifName is the tunnel interface on every node.
 const ifName = "qits0"
 
+// maxNodeMTU caps the tunnel interface MTU (qits-5675). A host NIC behind a narrower path
+// (1380-byte line under a 1500-byte NIC) drops full-size encrypted packets when DF is set;
+// at 1280, a WireGuard packet is at most 1340 bytes over IPv4 (1360 over IPv6).
+const maxNodeMTU = 1280
+
 // Overridable OS hooks for unit tests.
 var (
 	createTUN   = tun.CreateTUN
 	ifaceByName = net.InterfaceByName
 	applyLink   = configureLink
 	applyMTU    = setMTU
+	routeLink   = linkTowards
 	resolveDir  = "/run/systemd/resolve"
 	// dnsEvery is how often dnsRoute looks at the handshake.
 	dnsEvery      = 2 * time.Second
@@ -76,22 +82,23 @@ func up(dir string, log io.Writer) error {
 		return err
 	}
 
+	edgeMTU := min(t.Edge.MTU, maxNodeMTU)
 	// Measured before the TUN exists, so qits0 is created at the MTU it keeps; a failure falls back
-	// to the edge's MTU, as before this was measured, and the watch below may still correct it.
+	// to the capped edge MTU, and the watch below may still correct it.
 	measure := func() (string, int, error) {
 		dst, err := netip.ParseAddrPort(endpoint)
 		if err != nil {
 			return "", 0, fmt.Errorf("the endpoint %q: %w", endpoint, err)
 		}
-		_, name, mtu, err := linkTowards(dst.Addr())
+		_, name, mtu, err := routeLink(dst.Addr())
 		return name, mtu, err
 	}
 	linkName, linkMTU, err := measure()
 	if err != nil {
-		fmt.Fprintf(log, "warning: %s mtu: %v; using the edge's %d\n", ifName, err, t.Edge.MTU)
+		fmt.Fprintf(log, "warning: %s mtu: %v; using %d\n", ifName, err, edgeMTU)
 		linkName, linkMTU = "the link towards "+endpoint, 0
 	}
-	chosen := tunnel.MTU(t.Edge.MTU, linkMTU)
+	chosen := tunnel.MTU(edgeMTU, linkMTU)
 	fmt.Fprintf(log, "%s mtu %d (%s)\n", ifName, chosen.MTU, chosen.Why(linkName))
 
 	dev, err := createTUN(ifName, chosen.MTU)
@@ -123,7 +130,7 @@ func up(dir string, log io.Writer) error {
 	}
 	fmt.Fprintf(log, "%s up: %s/32 via %s, routes %s\n", ifName, tunnelIP, endpoint, strings.Join(names, ", "))
 	watch := &mtuWatch{
-		edge:    t.Edge.MTU,
+		edge:    edgeMTU,
 		current: chosen.MTU,
 		measure: measure,
 		apply:   func(mtu int) error { return applyMTU(link.Index, mtu) },

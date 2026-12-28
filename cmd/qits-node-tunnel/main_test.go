@@ -30,16 +30,17 @@ func TestRunDispatchAndUsage(t *testing.T) {
 		t.Fatalf("unknown cmd: code=%d", code)
 	}
 
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"redeem"}, env, &out, &errBuf); code != exitUsage {
+		t.Fatalf("retired redeem cmd: code=%d", code)
+	}
+
 	if os.Geteuid() != 0 {
 		out.Reset()
 		errBuf.Reset()
 		if code := run([]string{"join"}, env, &out, &errBuf); code != exitUsage || !strings.Contains(errBuf.String(), "must run as root") {
 			t.Fatalf("non-root join: code=%d stderr=%q", code, errBuf.String())
-		}
-		out.Reset()
-		errBuf.Reset()
-		if code := run([]string{"redeem"}, env, &out, &errBuf); code != exitUsage || !strings.Contains(errBuf.String(), "must run as root") {
-			t.Fatalf("non-root redeem: code=%d stderr=%q", code, errBuf.String())
 		}
 	}
 
