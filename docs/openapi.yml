@@ -863,7 +863,7 @@ paths:
         - qits:system
   /network-access/api/peers/{peerId}/revoke:
     post:
-      summary: Revoke a peer; idempotent on a revoked one
+      summary: Revoke a peer; idempotent on a revoked one, but one that ended as MOVED becomes REVOKED and is published again
       operationId: revokePeer
       parameters:
       - name: peerId
@@ -923,9 +923,6 @@ paths:
       security:
       - SecurityScheme:
         - qits:admin
-        - qits:admin-agent
-        - qits:desk-admin
-        - qits:desk
         - qits:system
   /network-access/api/peers/{peerId}/tunnel:
     get:

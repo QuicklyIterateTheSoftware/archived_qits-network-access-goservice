@@ -138,7 +138,7 @@ func (s *Server) RegisterDocumented(m Mux) {
 	handle("POST "+apiPrefix+"/peers/{peerId}/claim", writeRoles, s.claimPeer)
 	handle("GET "+apiPrefix+"/peers/{peerId}/config", readRoles, s.getPeerConfig)
 	handle("POST "+apiPrefix+"/peers/{peerId}/revoke", writeRoles, s.revokePeer)
-	handle("POST "+apiPrefix+"/peers/{peerId}/moved", writeRoles, s.endMovedPeer)
+	handle("POST "+apiPrefix+"/peers/{peerId}/moved", movedRoles, s.endMovedPeer)
 	handle("GET "+apiPrefix+"/peers/{peerId}/tunnel", readRoles, s.getPeerTunnel)
 
 	// Private edges

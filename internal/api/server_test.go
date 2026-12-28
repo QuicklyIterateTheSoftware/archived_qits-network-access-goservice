@@ -698,7 +698,9 @@ func TestAMovedDeviceEndsWithAReasonOfItsOwn(t *testing.T) {
 		reason string // of the event, "" for none
 	}{
 		{lost + "/revoke", 200, "REVOKED"}, {lost + "/moved", 200, ""}, // what was removed stays removed
-		{moved + "/moved", 200, "MOVED"}, {moved + "/moved", 200, ""}, {node + "/moved", 409, ""}, {"bad/moved", 404, ""},
+		{moved + "/moved", 200, "MOVED"}, {moved + "/moved", 200, ""},
+		{moved + "/revoke", 200, "REVOKED"}, {moved + "/revoke", 200, ""}, {moved + "/moved", 200, ""}, // lost after its move
+		{node + "/moved", 409, ""}, {"bad/moved", 404, ""},
 	} {
 		req, _ := http.NewRequest("POST", env.URL+"/network-access/api/peers/"+c.path, nil)
 		req.Header.Set("Authorization", "Bearer "+tok)
@@ -713,6 +715,27 @@ func TestAMovedDeviceEndsWithAReasonOfItsOwn(t *testing.T) {
 		}
 		if res.StatusCode != c.status || got != c.reason {
 			t.Errorf("%s: %d %q, want %d %q", c.path, res.StatusCode, got, c.status, c.reason)
+		}
+	}
+}
+
+// It keeps a sign-in alive, so it is for the service that cleans up after a move, and an admin.
+func TestWhoMaySayThatADeviceMoved(t *testing.T) {
+	env := testkit.Start(t, testkit.Options{})
+	const id = "00000000-0000-4000-8000-0000000000d4"
+	env.SeedDevice(t, id, "phone", testkit.Key(64), "100.96.0.64", "alice")
+	for _, c := range []struct {
+		role   string
+		status int
+	}{{"qits:agent", 403}, {"qits:admin-agent", 403}, {"qits:desk", 403}, {"qits:desk-admin", 403}, {"qits:system", 200}, {"qits:admin", 200}} {
+		req, _ := http.NewRequest("POST", env.URL+"/network-access/api/peers/"+id+"/moved", nil)
+		req.Header.Set("Authorization", "Bearer "+env.Idp.Mint(t, "operator", []string{c.role}, nil))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _ = res.Body.Close(); res.StatusCode != c.status {
+			t.Errorf("%s: %d, want %d", c.role, res.StatusCode, c.status)
 		}
 	}
 }

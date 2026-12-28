@@ -490,7 +490,7 @@ func (r *PeerRegistry) HandOver(ctx context.Context, id, owner, caller string) (
 	return peer, nil
 }
 
-// Revoke revokes a peer (idempotent on already-REVOKED peers).
+// Revoke revokes a peer (idempotent on already-REVOKED peers, except that ReasonRevoked replaces ReasonMoved).
 func (r *PeerRegistry) Revoke(ctx context.Context, id, caller string, reason RevokeReason) (Peer, error) {
 	tx, err := r.Pool.Begin(ctx)
 	if err != nil {
@@ -511,7 +511,9 @@ func (r *PeerRegistry) Revoke(ctx context.Context, id, caller string, reason Rev
 		return Peer{}, err
 	}
 	peer := peerFromGetRow(row)
-	if peer.Status == StatusRevoked {
+	// Whoever moved to the nodes can still be removed: qits-idp has to hear of it, or the sign-in goes on.
+	removedNow := reason == ReasonRevoked && peer.RevokeReason != nil && *peer.RevokeReason == ReasonMoved
+	if peer.Status == StatusRevoked && !removedNow {
 		return peer, nil
 	}
 	if reason == ReasonMoved && peer.Kind != PeerKindDevice {
