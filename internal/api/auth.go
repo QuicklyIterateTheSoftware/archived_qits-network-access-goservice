@@ -35,8 +35,6 @@ var (
 		RoleAdmin, RoleAdminAgent, RoleDeskAdmin, RoleDesk, RoleAgent, RoleSystem,
 		RoleTargetRunnerRegistration, RoleTargetRunner,
 	}
-	// movedRoles are for who cleans up after a move (qits:system): it keeps a sign-in alive.
-	movedRoles      = []string{RoleAdmin, RoleSystem}
 	deleteEdgeRoles = []string{RoleAdmin, RoleAdminAgent, RoleSystem}
 	systemOnlyRoles = []string{RoleSystem}
 )

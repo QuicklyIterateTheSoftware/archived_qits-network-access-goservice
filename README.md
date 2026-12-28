@@ -44,6 +44,6 @@ then `POST /network-access/api/peers/{peerId}/revoke`.
 A phone moves to the network of the nodes with its id and key, and its entry here ends later. `PeerRevoked` says why an entry ended:
 
 - `POST …/peers/{peerId}/revoke` is `REVOKED`: somebody removed the device. qits-idp signs it out and removes it at the nodes too.
-- `POST …/peers/{peerId}/moved` is `MOVED`: the device is at the nodes and stays signed in. Only the clean-up after a move calls it, as a service (`qits:system`; `qits:admin` may too), never a person who removes a lost phone.
+- `POST …/peers/{peerId}/moved` is `MOVED`: the device is at the nodes and stays signed in. Only the clean-up after a move calls it, as a service: it takes `qits:system` and no other role, admins neither.
 - `POST …/peers` refuses a token with the claim `peer_id` with 403 `other-device`: it is that of the qits app on one phone, and lives for minutes after the phone was removed.
 - `revoke` on an entry that ended as `MOVED` makes it `REVOKED` and publishes `PeerRevoked` again, so a phone lost after its move is removed all the same.

@@ -922,7 +922,6 @@ paths:
       - Peers Resource
       security:
       - SecurityScheme:
-        - qits:admin
         - qits:system
   /network-access/api/peers/{peerId}/tunnel:
     get:

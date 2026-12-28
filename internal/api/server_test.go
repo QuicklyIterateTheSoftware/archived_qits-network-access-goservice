@@ -688,7 +688,7 @@ func TestHandlersTranslateDatabaseErrorsTo500AndMissingBinaryTo503(t *testing.T)
 // A phone that moved to the nodes ends here with a reason of its own: by any other, qits-idp signs it out (qits-5348).
 func TestAMovedDeviceEndsWithAReasonOfItsOwn(t *testing.T) {
 	env := testkit.Start(t, testkit.Options{})
-	tok := env.Idp.Mint(t, "operator", []string{"qits:admin"}, nil)
+	tok := env.Idp.Mint(t, "operator", []string{"qits:system"}, nil)
 	const lost, moved, node = "00000000-0000-4000-8000-0000000000d1", "00000000-0000-4000-8000-0000000000d2", "00000000-0000-4000-8000-0000000000d3"
 	env.SeedDevice(t, lost, "lost", testkit.Key(61), "100.96.0.61", "alice")
 	env.SeedDevice(t, moved, "moved", testkit.Key(62), "100.96.0.62", "alice")
@@ -721,7 +721,7 @@ func TestAMovedDeviceEndsWithAReasonOfItsOwn(t *testing.T) {
 	}
 }
 
-// It keeps a sign-in alive, so it is for the service that cleans up after a move, and an admin.
+// It keeps a sign-in alive, so it is for the service that cleans up after a move, and for no person.
 func TestWhoMaySayThatADeviceMoved(t *testing.T) {
 	env := testkit.Start(t, testkit.Options{})
 	const id = "00000000-0000-4000-8000-0000000000d4"
@@ -729,7 +729,7 @@ func TestWhoMaySayThatADeviceMoved(t *testing.T) {
 	for _, c := range []struct {
 		role   string
 		status int
-	}{{"qits:agent", 403}, {"qits:admin-agent", 403}, {"qits:desk", 403}, {"qits:desk-admin", 403}, {"qits:system", 200}, {"qits:admin", 200}} {
+	}{{"qits:agent", 403}, {"qits:admin-agent", 403}, {"qits:desk", 403}, {"qits:desk-admin", 403}, {"qits:admin", 403}, {"qits:system", 200}} {
 		req, _ := http.NewRequest("POST", env.URL+"/network-access/api/peers/"+id+"/moved", nil)
 		req.Header.Set("Authorization", "Bearer "+env.Idp.Mint(t, "operator", []string{c.role}, nil))
 		res, err := http.DefaultClient.Do(req)
