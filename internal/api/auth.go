@@ -35,7 +35,7 @@ var (
 		RoleAdmin, RoleAdminAgent, RoleDeskAdmin, RoleDesk, RoleAgent, RoleSystem,
 		RoleTargetRunnerRegistration, RoleTargetRunner,
 	}
-	deleteEdgeRoles = []string{RoleAdmin, RoleSystem}
+	deleteEdgeRoles = []string{RoleAdmin, RoleAdminAgent, RoleSystem}
 	systemOnlyRoles = []string{RoleSystem}
 )
 

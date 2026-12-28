@@ -1009,7 +1009,7 @@ paths:
         - "It changes no tunnel that is up: a device or node keeps the config it holds until it fetches a new one (`qits network-access up` again, a node's next join, or a config downloaded again). A gateway that announces itself again writes its row back."
         - "`qits network-access edge` shows the gateway configs render against now."
         - "HTTP 404: no row for that application. HTTP 400: not a DNS label."
-        - Takes qits:admin or qits:system.
+        - Takes qits:admin, qits:admin-agent or qits:system.
         examples:
         - qits network-access delete-edge <application>
         args:
@@ -1037,6 +1037,7 @@ paths:
       security:
       - SecurityScheme:
         - qits:admin
+        - qits:admin-agent
         - qits:system
   /network-access/api/private-edges/{application}/peers:
     get:

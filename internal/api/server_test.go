@@ -437,7 +437,16 @@ func TestAllEndpointsAndErrorPaths(t *testing.T) {
 	if r := do("DELETE", "/network-access/api/private-edges/Bad_App", adminTok, ""); r.StatusCode != 400 {
 		t.Fatalf("deleteEdge bad = %d", r.StatusCode)
 	}
-	if r := do("DELETE", "/network-access/api/private-edges/qits-gateway", adminTok, ""); r.StatusCode != 204 {
+	for name, roles := range map[string][]string{
+		"an agent": {api.RoleAgent}, "the desk": {api.RoleAgent, api.RoleDesk, api.RoleDeskAdmin},
+	} {
+		if r := do("DELETE", "/network-access/api/private-edges/qits-gateway", env.Idp.Mint(t, "x", roles, nil), ""); r.StatusCode != 403 {
+			t.Fatalf("deleteEdge by %s = %d", name, r.StatusCode)
+		}
+	}
+	// An admin agent deletes one as a person does (qits-5558).
+	adminAgent := env.Idp.Mint(t, "admin-agent-1", []string{api.RoleAgent, api.RoleAdminAgent}, nil)
+	if r := do("DELETE", "/network-access/api/private-edges/qits-gateway", adminAgent, ""); r.StatusCode != 204 {
 		t.Fatalf("deleteEdge valid = %d", r.StatusCode)
 	}
 	if r := do("DELETE", "/network-access/api/private-edges/qits-gateway", adminTok, ""); r.StatusCode != 404 {
