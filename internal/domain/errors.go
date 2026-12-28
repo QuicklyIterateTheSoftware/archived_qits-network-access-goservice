@@ -54,6 +54,7 @@ const (
 	CodeTaken       = "taken"
 	CodeNotEnrolled = "not-enrolled"
 	CodeNoEdge      = "no-edge"
+	CodeOtherDevice = "other-device" // the token is that of a phone, which adds no other device (qits-5348)
 )
 
 // The conflicts of an enrollment for qits-idp (qits-5479).

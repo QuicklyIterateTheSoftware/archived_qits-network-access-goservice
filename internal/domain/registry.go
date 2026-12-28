@@ -490,7 +490,7 @@ func (r *PeerRegistry) HandOver(ctx context.Context, id, owner, caller string) (
 	return peer, nil
 }
 
-// Revoke revokes a peer (idempotent on already-REVOKED peers).
+// Revoke revokes a peer (idempotent on already-REVOKED peers, except that ReasonRevoked replaces ReasonMoved).
 func (r *PeerRegistry) Revoke(ctx context.Context, id, caller string, reason RevokeReason) (Peer, error) {
 	tx, err := r.Pool.Begin(ctx)
 	if err != nil {
@@ -503,6 +503,10 @@ func (r *PeerRegistry) Revoke(ctx context.Context, id, caller string, reason Rev
 	if err != nil {
 		return Peer{}, NotFound("no peer " + id)
 	}
+	// Who asks second sees what the first did: a removal beside a move has to stay a removal.
+	if err := q.LockPeer(ctx, uid); err != nil {
+		return Peer{}, err
+	}
 	row, err := q.GetPeer(ctx, uid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Peer{}, NotFound("no peer " + id)
@@ -511,8 +515,13 @@ func (r *PeerRegistry) Revoke(ctx context.Context, id, caller string, reason Rev
 		return Peer{}, err
 	}
 	peer := peerFromGetRow(row)
-	if peer.Status == StatusRevoked {
+	// Whoever moved to the nodes can still be removed: qits-idp has to hear of it, or the sign-in goes on.
+	removedNow := reason == ReasonRevoked && peer.RevokeReason != nil && *peer.RevokeReason == ReasonMoved
+	if peer.Status == StatusRevoked && !removedNow {
 		return peer, nil
+	}
+	if reason == ReasonMoved && peer.Kind != PeerKindDevice {
+		return Peer{}, Conflict("only a device can have moved to the nodes")
 	}
 	now := r.now()
 	reasonStr := string(reason)
@@ -537,6 +546,11 @@ func (r *PeerRegistry) Revoke(ctx context.Context, id, caller string, reason Rev
 	r.signalChanges()
 	r.log().Info("revoked peer", "caller", caller, "peerId", peer.ID, "reason", reason)
 	return peer, nil
+}
+
+// Moved revokes the entry of a device that works at the nodes by now.
+func (r *PeerRegistry) Moved(ctx context.Context, id, caller string) (Peer, error) {
+	return r.Revoke(ctx, id, caller, ReasonMoved)
 }
 
 // JoinNode upserts the node and registers or reuses its ACTIVE NODE peer.

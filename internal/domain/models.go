@@ -41,6 +41,9 @@ const (
 	ReasonUserDeleted RevokeReason = "USER_DELETED"
 	ReasonNodeDeleted RevokeReason = "NODE_DELETED"
 	ReasonReplaced    RevokeReason = "REPLACED"
+	// ReasonMoved: nobody removed the device, it is at the nodes now (qits-5348). qits-idp keeps it signed in for
+	// this reason alone, so nothing but Moved may give it.
+	ReasonMoved RevokeReason = "MOVED"
 )
 
 // Peer is one WireGuard peer row (na_peer).

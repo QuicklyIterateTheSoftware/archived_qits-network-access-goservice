@@ -29,6 +29,7 @@ var allOperations = []string{
 	"claimPeer",
 	"getPeerConfig",
 	"revokePeer",
+	"endMovedPeer",
 	"getPeerTunnel",
 	"getPrivateEdge",
 	"reportPrivateEdge",
@@ -117,6 +118,8 @@ func golden(t *testing.T, env *testkit.Env, s *states) contracts.GoldenOptions {
 			switch {
 			case strings.HasPrefix(p, "/network-access/api/private-edges/") && (r.Method == http.MethodPut || strings.HasSuffix(p, "/peers")):
 				caller = "qits-gateway"
+			case strings.HasSuffix(p, "/moved"): // only a service may
+				caller = "qits-onboarding"
 			case strings.HasPrefix(p, "/network-access/api/enrollments"):
 				if caller == "" {
 					caller = "qits-onboarding"

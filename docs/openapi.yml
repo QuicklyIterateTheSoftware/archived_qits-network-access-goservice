@@ -148,6 +148,7 @@ components:
         revokedBy:
           type: string
         revokeReason:
+          description: "REVOKED (removed), MOVED (it is at the nodes now), USER_DELETED, NODE_DELETED or REPLACED"
           type: string
         configCurrent:
           type: boolean
@@ -205,6 +206,7 @@ components:
         revokedBy:
           type: string
         revokeReason:
+          description: "REVOKED (removed), MOVED (it is at the nodes now), USER_DELETED, NODE_DELETED or REPLACED"
           type: string
         configCurrent:
           type: boolean
@@ -692,7 +694,7 @@ paths:
         "401":
           description: Not Authorized
         "403":
-          description: Not Allowed
+          description: "Not Allowed; other-device: the token is that of a phone (claim peer_id), which adds no other device"
       tags:
       - Peers Resource
       security:
@@ -861,7 +863,7 @@ paths:
         - qits:system
   /network-access/api/peers/{peerId}/revoke:
     post:
-      summary: Revoke a peer; idempotent on a revoked one
+      summary: Revoke a peer; idempotent on a revoked one, but one that ended as MOVED becomes REVOKED and is published again
       operationId: revokePeer
       parameters:
       - name: peerId
@@ -890,6 +892,36 @@ paths:
         - qits:admin-agent
         - qits:desk-admin
         - qits:desk
+        - qits:system
+  /network-access/api/peers/{peerId}/moved:
+    post:
+      summary: End the entry of a device that moved to the nodes with its id and key, so that it stays signed in; idempotent on a revoked one
+      operationId: endMovedPeer
+      parameters:
+      - name: peerId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: "The peer, REVOKED. Its revokeReason is MOVED, unless it was revoked before"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeerDto"
+        "404":
+          description: No such peer
+        "409":
+          description: A node
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      tags:
+      - Peers Resource
+      security:
+      - SecurityScheme:
         - qits:system
   /network-access/api/peers/{peerId}/tunnel:
     get:

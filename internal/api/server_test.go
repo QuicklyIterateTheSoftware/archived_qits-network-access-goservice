@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -680,5 +682,110 @@ func TestHandlersTranslateDatabaseErrorsTo500AndMissingBinaryTo503(t *testing.T)
 		if code := do(tc.method, tc.path, tc.token, tc.body); code != http.StatusInternalServerError {
 			t.Fatalf("%s %s with closed pool = %d, want 500", tc.method, tc.path, code)
 		}
+	}
+}
+
+// A phone that moved to the nodes ends here with a reason of its own: by any other, qits-idp signs it out (qits-5348).
+func TestAMovedDeviceEndsWithAReasonOfItsOwn(t *testing.T) {
+	env := testkit.Start(t, testkit.Options{})
+	tok := env.Idp.Mint(t, "operator", []string{"qits:system"}, nil)
+	const lost, moved, node = "00000000-0000-4000-8000-0000000000d1", "00000000-0000-4000-8000-0000000000d2", "00000000-0000-4000-8000-0000000000d3"
+	env.SeedDevice(t, lost, "lost", testkit.Key(61), "100.96.0.61", "alice")
+	env.SeedDevice(t, moved, "moved", testkit.Key(62), "100.96.0.62", "alice")
+	env.SeedNode(t, "00000000-0000-4000-8000-0000000000e1", "node-a", node, testkit.Key(63), "100.96.0.63")
+	env.Bus.Take()
+	for _, c := range []struct {
+		path   string
+		status int
+		reason string // of the event, "" for none
+	}{
+		{lost + "/revoke", 200, "REVOKED"}, {lost + "/moved", 200, ""}, // what was removed stays removed
+		{moved + "/moved", 200, "MOVED"}, {moved + "/moved", 200, ""},
+		{moved + "/revoke", 200, "REVOKED"}, {moved + "/revoke", 200, ""}, {moved + "/moved", 200, ""}, // lost after its move
+		{node + "/moved", 409, ""}, {"bad/moved", 404, ""},
+	} {
+		req, _ := http.NewRequest("POST", env.URL+"/network-access/api/peers/"+c.path, nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		got := ""
+		for _, e := range env.Bus.Take() {
+			got += e.Payload.(domain.PeerRevokedPayload).Reason
+		}
+		if res.StatusCode != c.status || got != c.reason {
+			t.Errorf("%s: %d %q, want %d %q", c.path, res.StatusCode, got, c.status, c.reason)
+		}
+	}
+}
+
+// It keeps a sign-in alive, so it is for the service that cleans up after a move, and for no person.
+func TestWhoMaySayThatADeviceMoved(t *testing.T) {
+	env := testkit.Start(t, testkit.Options{})
+	const id = "00000000-0000-4000-8000-0000000000d4"
+	env.SeedDevice(t, id, "phone", testkit.Key(64), "100.96.0.64", "alice")
+	for _, c := range []struct {
+		role   string
+		status int
+	}{{"qits:agent", 403}, {"qits:admin-agent", 403}, {"qits:desk", 403}, {"qits:desk-admin", 403}, {"qits:admin", 403}, {"qits:system", 200}} {
+		req, _ := http.NewRequest("POST", env.URL+"/network-access/api/peers/"+id+"/moved", nil)
+		req.Header.Set("Authorization", "Bearer "+env.Idp.Mint(t, "operator", []string{c.role}, nil))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _ = res.Body.Close(); res.StatusCode != c.status {
+			t.Errorf("%s: %d, want %d", c.role, res.StatusCode, c.status)
+		}
+	}
+}
+
+// Whoever is first: a removal is what stays, so that the page and the next caller see the truth.
+func TestARemovalAndAMoveAtOnce(t *testing.T) {
+	env := testkit.Start(t, testkit.Options{})
+	for i := range 30 {
+		id := fmt.Sprintf("00000000-0000-4000-8000-0000000001%02d", i)
+		env.SeedDevice(t, id, fmt.Sprintf("phone-%d", i), testkit.Key(100+i), fmt.Sprintf("100.96.0.%d", 100+i), "alice")
+		var both sync.WaitGroup
+		start := make(chan struct{})
+		for _, reason := range []domain.RevokeReason{domain.ReasonRevoked, domain.ReasonMoved} {
+			both.Go(func() {
+				<-start
+				if _, err := env.Registry.Revoke(t.Context(), id, "operator", reason); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		close(start)
+		both.Wait()
+		if peer, err := env.Registry.Get(t.Context(), id); err != nil || peer.RevokeReason == nil || *peer.RevokeReason != domain.ReasonRevoked {
+			t.Fatalf("run %d: %+v %v", i, peer.RevokeReason, err)
+		}
+	}
+}
+
+// The token of the qits app names its phone, and lives on for minutes after the phone was removed (qits-5348).
+func TestAPhoneAddsNoOtherDevice(t *testing.T) {
+	env := testkit.Start(t, testkit.Options{})
+	env.SeedEdge(t)
+	add := func(n int, claims map[string]any) (int, string) {
+		req, _ := http.NewRequest("POST", env.URL+"/network-access/api/peers", strings.NewReader(fmt.Sprintf(`{"name":"new-%d","publicKey":%q}`, n, testkit.Key(200+n))))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+env.Idp.Mint(t, "alice", []string{"qits:admin"}, claims))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		raw, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(raw)
+	}
+	if status, body := add(1, map[string]any{"credential_type": "cli", "peer_id": "00000000-0000-4000-8000-0000000000d5"}); status != 403 || !strings.Contains(body, `"error":"other-device"`) {
+		t.Errorf("with the token of a phone: %d %s", status, body)
+	}
+	if status, body := add(2, map[string]any{"credential_type": "cli"}); status != 201 {
+		t.Errorf("with a token of the browser or an older one: %d %s", status, body)
 	}
 }

@@ -201,6 +201,9 @@ update na_peer
 set owner_user_id = $2
 where id = $1;
 
+-- name: LockPeer :exec
+select 1 from na_peer where id = $1 for update;
+
 -- name: RevokePeer :exec
 update na_peer
 set status = 'REVOKED',
