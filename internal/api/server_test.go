@@ -878,7 +878,8 @@ func TestUploadLimitReachesTheGateway(t *testing.T) {
 	if status := do("PUT", edges+"qits-missing/upload-limit", admin, `{"mbit":60}`, nil); status != 404 {
 		t.Errorf("an edge that is not there: %d", status)
 	}
-	if status := do("PUT", edges+"qits-gateway/upload-limit", gateway, `{"mbit":60}`, nil); status != 403 {
-		t.Errorf("the gateway itself: %d", status)
+	agent := env.Idp.Mint(t, "agent-1", []string{api.RoleAgent}, nil)
+	if status := do("PUT", edges+"qits-gateway/upload-limit", agent, `{"mbit":60}`, nil); status != 403 {
+		t.Errorf("an agent: %d", status)
 	}
 }

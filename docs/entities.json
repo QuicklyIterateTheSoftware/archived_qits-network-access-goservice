@@ -234,6 +234,14 @@
           "cardinality": "single"
         },
         {
+          "operationId": "getEdgePeers",
+          "method": "GET",
+          "path": "/network-access/api/private-edges/{application}/peers",
+          "dto": "EdgePeersDto",
+          "kind": "schema",
+          "cardinality": "single"
+        },
+        {
           "operationId": "getNode",
           "method": "GET",
           "path": "/network-access/api/nodes/{targetId}",
@@ -318,6 +326,14 @@
           "method": "POST",
           "path": "/network-access/api/nodes/{targetId}/join",
           "dto": "TunnelDto",
+          "kind": "schema",
+          "cardinality": "single"
+        },
+        {
+          "operationId": "putUploadLimit",
+          "method": "PUT",
+          "path": "/network-access/api/private-edges/{application}/upload-limit",
+          "dto": "PrivateEdgeDto",
           "kind": "schema",
           "cardinality": "single"
         },

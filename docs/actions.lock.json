@@ -31,6 +31,30 @@
     },
     "network-access edge": {},
     "network-access nodes": {},
-    "network-access peers": {}
+    "network-access peers": {},
+    "network-access upload-limit": {
+      "args": [
+        {
+          "names": [
+            "--mbit"
+          ],
+          "type": "integer",
+          "required": true
+        },
+        {
+          "names": [
+            "--seconds"
+          ],
+          "type": "integer"
+        },
+        {
+          "names": [
+            "\u003c1\u003e"
+          ],
+          "type": "string",
+          "required": true
+        }
+      ]
+    }
   }
 }

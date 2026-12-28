@@ -1,0 +1,16 @@
+{
+  "revision": "8fdb5e9dac182dd2d81f1c9d0c8c009e-60-4102444800000",
+  "peers": [
+    {
+      "peerId": "00000000-0000-4000-8000-000000000001",
+      "kind": "DEVICE",
+      "name": "laptop",
+      "publicKey": "AAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc=",
+      "tunnelIp": "100.96.0.10"
+    }
+  ],
+  "uploadLimit": {
+    "mbit": 60,
+    "until": "2026-01-01T00:00:00Z"
+  }
+}

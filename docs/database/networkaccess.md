@@ -46,6 +46,8 @@ erDiagram
     text routed_cidrs
     text tunnel_address "not null"
     text tunnel_cidr "not null"
+    integer upload_mbit
+    timestamptz upload_until
   }
   na_peer }o--o| na_node : "target_id"
 ```
