@@ -197,7 +197,7 @@ func TestAllEndpointsAndErrorPaths(t *testing.T) {
 
 	adminTok := env.Idp.Mint(t, "alice", []string{api.RoleAdmin}, nil)
 	userTok := env.Idp.Mint(t, "bob", []string{api.RoleDesk}, nil)
-	onboardTok := env.Idp.ServiceClientToken(t, "qits-onboarding")
+	idpTok := env.Idp.ServiceClientToken(t, "qits-idp-goservice")
 	otherSvcTok := env.Idp.ServiceClientToken(t, "qits-other")
 	gwTok := env.Idp.ServiceClientToken(t, "qits-gateway")
 
@@ -217,7 +217,7 @@ func TestAllEndpointsAndErrorPaths(t *testing.T) {
 	if r := do("GET", "/network-access/api/private-edge", adminTok, ""); r.StatusCode != 404 {
 		t.Fatalf("getPrivateEdge missing = %d", r.StatusCode)
 	}
-	if r := do("POST", "/network-access/api/enrollments", onboardTok, `{"ownerUserId":"alice","name":"tab","publicKey":"`+testkit.Key(40)+`"}`); r.StatusCode != 503 {
+	if r := do("POST", "/network-access/api/enrollments", idpTok, `{"ownerUserId":"alice","name":"tab","publicKey":"`+testkit.Key(40)+`"}`); r.StatusCode != 503 {
 		t.Fatalf("enroll without edge = %d, want 503", r.StatusCode)
 	}
 
@@ -242,51 +242,37 @@ func TestAllEndpointsAndErrorPaths(t *testing.T) {
 		t.Fatalf("getPrivateEdge = %d", r.StatusCode)
 	}
 
-	// Enrollment validation, auth, duplicate conflict, happy path, handover
+	// Enrollment validation, auth, duplicate conflict, happy path
 	if r := do("POST", "/network-access/api/enrollments", otherSvcTok, `{}`); r.StatusCode != 403 {
 		t.Fatalf("enroll wrong client = %d", r.StatusCode)
 	}
-	if r := do("POST", "/network-access/api/enrollments", onboardTok, ""); r.StatusCode != 400 {
+	if r := do("POST", "/network-access/api/enrollments", idpTok, ""); r.StatusCode != 400 {
 		t.Fatalf("enroll empty = %d", r.StatusCode)
 	}
-	if r := do("POST", "/network-access/api/enrollments", onboardTok, `{"ownerUserId":"bad owner","name":"x","publicKey":"`+testkit.Key(41)+`"}`); r.StatusCode != 400 {
+	if r := do("POST", "/network-access/api/enrollments", idpTok, `{"ownerUserId":"bad owner","name":"x","publicKey":"`+testkit.Key(41)+`"}`); r.StatusCode != 400 {
 		t.Fatalf("enroll bad owner = %d", r.StatusCode)
 	}
-	if r := do("POST", "/network-access/api/enrollments", onboardTok, `{"ownerUserId":"alice","name":"Bad_Name","publicKey":"`+testkit.Key(41)+`"}`); r.StatusCode != 400 {
+	if r := do("POST", "/network-access/api/enrollments", idpTok, `{"ownerUserId":"alice","name":"Bad_Name","publicKey":"`+testkit.Key(41)+`"}`); r.StatusCode != 400 {
 		t.Fatalf("enroll bad name = %d", r.StatusCode)
 	}
-	if r := do("POST", "/network-access/api/enrollments", onboardTok, `{"ownerUserId":"alice","name":"phone","publicKey":"bad"}`); r.StatusCode != 400 {
+	if r := do("POST", "/network-access/api/enrollments", idpTok, `{"ownerUserId":"alice","name":"phone","publicKey":"bad"}`); r.StatusCode != 400 {
 		t.Fatalf("enroll bad key = %d", r.StatusCode)
 	}
-	if r := do("POST", "/network-access/api/enrollments", onboardTok, `{"ownerUserId":"alice","name":"phone","publicKey":"`+testkit.Key(41)+`","management":"PLATFORM"}`); r.StatusCode != 400 {
+	if r := do("POST", "/network-access/api/enrollments", idpTok, `{"ownerUserId":"alice","name":"phone","publicKey":"`+testkit.Key(41)+`","management":"PLATFORM"}`); r.StatusCode != 400 {
 		t.Fatalf("enroll PLATFORM = %d", r.StatusCode)
 	}
-	if r := do("POST", "/network-access/api/enrollments", onboardTok, `{"ownerUserId":"alice","name":"phone","publicKey":"`+testkit.Key(41)+`","management":"UNKNOWN"}`); r.StatusCode != 400 {
+	if r := do("POST", "/network-access/api/enrollments", idpTok, `{"ownerUserId":"alice","name":"phone","publicKey":"`+testkit.Key(41)+`","management":"UNKNOWN"}`); r.StatusCode != 400 {
 		t.Fatalf("enroll UNKNOWN mgmt = %d", r.StatusCode)
 	}
-	rEnr := do("POST", "/network-access/api/enrollments", onboardTok, `{"ownerUserId":"dev-qits-onboarding","name":"phone","publicKey":"`+testkit.Key(41)+`","management":"CLI"}`)
+	rEnr := do("POST", "/network-access/api/enrollments", idpTok, `{"ownerUserId":"alice","name":"phone","publicKey":"`+testkit.Key(41)+`","management":"CLI"}`)
 	if rEnr.StatusCode != 201 {
 		t.Fatalf("enroll valid = %d", rEnr.StatusCode)
 	}
 	var enrTunnel api.TunnelDto
 	_ = json.NewDecoder(rEnr.Body).Decode(&enrTunnel)
 	rEnr.Body.Close()
-	if r := do("POST", "/network-access/api/enrollments", onboardTok, `{"ownerUserId":"dev-qits-onboarding","name":"phone","publicKey":"`+testkit.Key(41)+`"}`); r.StatusCode != 409 {
+	if r := do("POST", "/network-access/api/enrollments", idpTok, `{"ownerUserId":"alice","name":"phone","publicKey":"`+testkit.Key(42)+`"}`); r.StatusCode != 409 {
 		t.Fatalf("enroll duplicate = %d", r.StatusCode)
-	}
-
-	// HandOver
-	if r := do("POST", "/network-access/api/enrollments/"+enrTunnel.PeerID+"/owner", otherSvcTok, `{"ownerUserId":"alice"}`); r.StatusCode != 403 {
-		t.Fatalf("handOver wrong client = %d", r.StatusCode)
-	}
-	if r := do("POST", "/network-access/api/enrollments/not-a-uuid/owner", onboardTok, `{"ownerUserId":"alice"}`); r.StatusCode != 404 {
-		t.Fatalf("handOver bad uuid = %d", r.StatusCode)
-	}
-	if r := do("POST", "/network-access/api/enrollments/"+enrTunnel.PeerID+"/owner", onboardTok, ""); r.StatusCode != 400 {
-		t.Fatalf("handOver empty = %d", r.StatusCode)
-	}
-	if r := do("POST", "/network-access/api/enrollments/"+enrTunnel.PeerID+"/owner", onboardTok, `{"ownerUserId":"alice"}`); r.StatusCode != 200 {
-		t.Fatalf("handOver valid = %d", r.StatusCode)
 	}
 
 	// Peer CRUD, filters, config, app-config, tunnel, claim, revoke
@@ -563,7 +549,7 @@ func TestAllEndpointsAndErrorPaths(t *testing.T) {
 func TestHandlersTranslateDatabaseErrorsTo500AndMissingBinaryTo503(t *testing.T) {
 	env := testkit.Start(t, testkit.Options{})
 	adminTok := env.Idp.Mint(t, "alice", []string{api.RoleAdmin}, nil)
-	onboardTok := env.Idp.ServiceClientToken(t, "qits-onboarding")
+	idpTok := env.Idp.ServiceClientToken(t, "qits-idp-goservice")
 	gwTok := env.Idp.ServiceClientToken(t, "qits-gateway")
 	id := "4f2d9c71-8a3e-4b5f-9d6c-7e8f9a0b1c2d"
 
@@ -659,8 +645,7 @@ func TestHandlersTranslateDatabaseErrorsTo500AndMissingBinaryTo503(t *testing.T)
 	cases := []struct {
 		method, path, token, body string
 	}{
-		{"POST", "/network-access/api/enrollments", onboardTok, `{"ownerUserId":"alice","name":"tab","publicKey":"` + testkit.Key(50) + `"}`},
-		{"POST", "/network-access/api/enrollments/" + id + "/owner", onboardTok, `{"ownerUserId":"alice"}`},
+		{"POST", "/network-access/api/enrollments", idpTok, `{"ownerUserId":"alice","name":"tab","publicKey":"` + testkit.Key(50) + `"}`},
 		{"GET", "/network-access/api/peers", adminTok, ""},
 		{"GET", "/network-access/api/peers/" + id, adminTok, ""},
 		{"POST", "/network-access/api/peers", adminTok, `{"name":"laptop","publicKey":"` + testkit.Key(51) + `"}`},

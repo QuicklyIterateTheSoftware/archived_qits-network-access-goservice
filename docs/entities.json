@@ -159,14 +159,6 @@
           "cardinality": "list"
         },
         {
-          "operationId": "handOverPeer",
-          "method": "POST",
-          "path": "/network-access/api/enrollments/{peerId}/owner",
-          "dto": "PeerDto",
-          "kind": "schema",
-          "cardinality": "single"
-        },
-        {
           "operationId": "joinNode",
           "method": "POST",
           "path": "/network-access/api/nodes/{targetId}/join",
@@ -310,14 +302,6 @@
           "method": "GET",
           "path": "/network-access/api/private-edge",
           "dto": "PrivateEdgeDto",
-          "kind": "schema",
-          "cardinality": "single"
-        },
-        {
-          "operationId": "handOverPeer",
-          "method": "POST",
-          "path": "/network-access/api/enrollments/{peerId}/owner",
-          "dto": "PeerDto",
           "kind": "schema",
           "cardinality": "single"
         },

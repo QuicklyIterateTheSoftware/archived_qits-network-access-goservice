@@ -235,19 +235,18 @@ func (r *PeerRegistry) ServedConfig(ctx context.Context, peerID string, edge Pri
 
 // RegisterDevice registers a DEVICE peer at the lowest free tunnel address, retrying
 // address-index races up to allocationAttempts times.
-func (r *PeerRegistry) RegisterDevice(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string, enrolled bool) (Peer, error) {
-	return r.register(ctx, name, publicKey, management, owner, caller, enrolled, false)
+func (r *PeerRegistry) RegisterDevice(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string) (Peer, error) {
+	return r.register(ctx, name, publicKey, management, owner, caller, false)
 }
 
 // EnrollDevice registers a device for owner like RegisterDevice, and may be asked again: a device that
 // owner has with this key already is answered as it is, whatever name is asked for, and one that was
-// revoked stays so (CodeRevoked). It is not marked as enrolled, which would let qits-onboarding hand it
-// to another owner.
+// revoked stays so (CodeRevoked).
 func (r *PeerRegistry) EnrollDevice(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string) (Peer, error) {
-	return r.register(ctx, name, publicKey, management, owner, caller, false, true)
+	return r.register(ctx, name, publicKey, management, owner, caller, true)
 }
 
-func (r *PeerRegistry) register(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string, enrolled, repeatable bool) (Peer, error) {
+func (r *PeerRegistry) register(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string, repeatable bool) (Peer, error) {
 	validName, err := ValidateName(name)
 	if err != nil {
 		return Peer{}, err
@@ -264,7 +263,7 @@ func (r *PeerRegistry) register(ctx context.Context, name, publicKey string, man
 		ownerName = r.UserNames.Of(owner)
 	}
 	for attempt := 1; ; attempt++ {
-		peer, existed, err := r.insertDevice(ctx, validName, validKey, management, owner, caller, enrolled, repeatable)
+		peer, existed, err := r.insertDevice(ctx, validName, validKey, management, owner, caller, repeatable)
 		if err == nil && existed {
 			r.log().Info("device peer enrolled again", "caller", caller, "peerId", peer.ID, "tunnelIp", peer.TunnelIP)
 			return peer, nil
@@ -272,11 +271,7 @@ func (r *PeerRegistry) register(ctx context.Context, name, publicKey string, man
 		if err == nil {
 			r.publish(ctx, newPeerRegisteredEvent(peer, ownerName, nil))
 			r.signalChanges()
-			verb := "registered"
-			if enrolled {
-				verb = "enrolled"
-			}
-			r.log().Info("device peer "+verb, "caller", caller, "peerId", peer.ID, "tunnelIp", peer.TunnelIP)
+			r.log().Info("device peer registered", "caller", caller, "peerId", peer.ID, "tunnelIp", peer.TunnelIP)
 			return peer, nil
 		}
 		constraint := violatedConstraint(err)
@@ -296,7 +291,7 @@ func (r *PeerRegistry) register(ctx context.Context, name, publicKey string, man
 	}
 }
 
-func (r *PeerRegistry) insertDevice(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string, enrolled, repeatable bool) (peer Peer, existed bool, err error) {
+func (r *PeerRegistry) insertDevice(ctx context.Context, name, publicKey string, management PeerManagement, owner, caller string, repeatable bool) (peer Peer, existed bool, err error) {
 	tx, err := r.Pool.Begin(ctx)
 	if err != nil {
 		return Peer{}, false, err
@@ -356,7 +351,6 @@ func (r *PeerRegistry) insertDevice(ctx context.Context, name, publicKey string,
 		Status:      StatusActive,
 		CreatedAt:   now,
 		CreatedBy:   caller,
-		Enrolled:    enrolled,
 	}
 	err = q.InsertPeer(ctx, store.InsertPeerParams{
 		ID:          uid,
@@ -369,7 +363,6 @@ func (r *PeerRegistry) insertDevice(ctx context.Context, name, publicKey string,
 		Status:      string(peer.Status),
 		CreatedAt:   pgTime(peer.CreatedAt),
 		CreatedBy:   peer.CreatedBy,
-		Enrolled:    peer.Enrolled,
 	})
 	if err != nil {
 		return Peer{}, false, err
@@ -423,70 +416,6 @@ func (r *PeerRegistry) Claim(ctx context.Context, id, caller string) (Peer, erro
 		}
 		r.log().Info("claimed device peer as CLIENT (qits client) connection", "caller", caller, "peerId", peer.ID)
 	}
-	return peer, nil
-}
-
-// HandOver hands an ACTIVE enrolled device to a new owner (qits-4229).
-func (r *PeerRegistry) HandOver(ctx context.Context, id, owner, caller string) (Peer, error) {
-	validOwner, err := ValidateOwner(owner)
-	if err != nil {
-		return Peer{}, err
-	}
-	tx, err := r.Pool.Begin(ctx)
-	if err != nil {
-		return Peer{}, err
-	}
-	defer tx.Rollback(ctx)
-	q := store.New(tx)
-
-	uid, err := pgUUID(id)
-	if err != nil {
-		return Peer{}, &Error{Kind: KindConflict, Code: CodeNotEnrolled, Message: "only an active device qits-onboarding enrolled can be handed over"}
-	}
-	row, err := q.GetPeer(ctx, uid)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Peer{}, &Error{Kind: KindConflict, Code: CodeNotEnrolled, Message: "only an active device qits-onboarding enrolled can be handed over"}
-	}
-	if err != nil {
-		return Peer{}, err
-	}
-	peer := peerFromGetRow(row)
-	if peer.Kind != PeerKindDevice || peer.Status != StatusActive || !peer.Enrolled {
-		return Peer{}, &Error{Kind: KindConflict, Code: CodeNotEnrolled, Message: "only an active device qits-onboarding enrolled can be handed over"}
-	}
-	if peer.OwnerUserID != nil && *peer.OwnerUserID == validOwner {
-		return peer, nil
-	}
-	n, err := q.CountActivePeerByOwnerAndNameExcluding(ctx, store.CountActivePeerByOwnerAndNameExcludingParams{
-		OwnerUserID: &validOwner,
-		Name:        peer.Name,
-		ID:          uid,
-	})
-	if err != nil {
-		return Peer{}, err
-	}
-	if n > 0 {
-		return Peer{}, &Error{Kind: KindConflict, Code: CodeTaken, Message: "the new owner already has an active peer of this name"}
-	}
-	var previous string
-	if peer.OwnerUserID != nil {
-		previous = *peer.OwnerUserID
-	}
-	if err := q.UpdatePeerOwner(ctx, store.UpdatePeerOwnerParams{
-		ID:          uid,
-		OwnerUserID: &validOwner,
-	}); err != nil {
-		if violatedConstraint(err) == idxOwnerName {
-			return Peer{}, &Error{Kind: KindConflict, Code: CodeTaken, Message: "the new owner already has an active peer of this name"}
-		}
-		return Peer{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return Peer{}, err
-	}
-	ownerCopy := validOwner
-	peer.OwnerUserID = &ownerCopy
-	r.log().Info("handed over enrolled device peer", "caller", caller, "peerId", peer.ID, "from", previous, "to", validOwner)
 	return peer, nil
 }
 

@@ -10,15 +10,14 @@ import (
 	"qits.wohlben.eu/qits-network-access-goservice/internal/testkit"
 )
 
-// qits-5479: qits-idp enrolls beside qits-onboarding, may repeat itself, and is told the conflicts apart.
-// What qits-onboarding is answered stays as it was.
-func TestTheIdpEnrollsBesideOnboarding(t *testing.T) {
+// qits-5479: qits-idp enrolls, may repeat itself, and is told the conflicts apart. Nobody else enrolls for
+// another person (qits-5483).
+func TestOnlyTheIdpEnrollsForOthers(t *testing.T) {
 	env := testkit.Start(t, testkit.Options{})
 	const owner = "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
 	const enrollments = "/network-access/api/enrollments"
 	idpSub := "dev-qits-idp-goservice"
 	idp := env.Idp.ServiceClientToken(t, "qits-idp-goservice")
-	onboarding := env.Idp.ServiceClientToken(t, "qits-onboarding")
 	post := func(path, token, body string) (int, api.TunnelDto, api.ErrorBody) {
 		t.Helper()
 		req, err := http.NewRequest("POST", env.URL+path, strings.NewReader(body))
@@ -69,38 +68,38 @@ func TestTheIdpEnrollsBesideOnboarding(t *testing.T) {
 	refused(idp, device("phone", 2), "name-taken")
 	refused(idp, strings.Replace(device("phone", 1), owner, "8d2e3f4a-5b6c-4d7e-9f80-a1b2c3d4e5f6", 1), "key-taken")
 
-	// qits-onboarding: no repeat, one code for all.
-	refused(onboarding, device("phone", 1), "taken")
-	refused(onboarding, device("phone", 3), "taken")
-	refused(onboarding, device("renamed", 1), "taken")
-
-	// Handing over stays with qits-onboarding, and what qits-idp enrolled is not its to hand over.
-	if status, _, _ := post(enrollments+"/"+first.PeerID+"/owner", idp, `{"ownerUserId":"alice"}`); status != http.StatusForbidden {
-		t.Errorf("qits-idp hands over: %d", status)
-	}
-	if status, _, answer := post(enrollments+"/"+first.PeerID+"/owner", onboarding, `{"ownerUserId":"alice"}`); status != http.StatusConflict || answer.Error != "not-enrolled" {
-		t.Errorf("qits-onboarding hands over a device of qits-idp: %d", status)
-	}
-
 	// The way qits-idp takes a device away (qits:system may revoke).
 	if status, _, _ := post("/network-access/api/peers/"+first.PeerID+"/revoke", idp, ""); status != http.StatusOK {
 		t.Fatalf("revoke: %d", status)
 	}
 	refused(idp, device("phone", 1), "revoked")
-	if status, _, _ := post(enrollments, onboarding, device("phone", 1)); status != http.StatusCreated {
-		t.Errorf("qits-onboarding may register the key again, as before: %d", status)
-	}
-
 	// The name alone is not enough: only the idp's own client enrolls, and nobody on its behalf.
 	for what, token := range map[string]string{
-		"another service":      env.Idp.ServiceClientToken(t, "qits-idp"),
-		"another environment":  env.Idp.Mint(t, "test-qits-idp-goservice", []string{api.RoleSystem, "clients/test-qits-idp-goservice"}, nil),
-		"without its own role": env.Idp.Mint(t, idpSub, []string{api.RoleSystem}, nil),
-		"on behalf of it":      env.Idp.Mint(t, idpSub, []string{api.RoleSystem, "clients/" + idpSub}, map[string]any{"act": map[string]any{"sub": "someone"}}),
-		"an admin":             env.Idp.Mint(t, "alice", []string{api.RoleAdmin}, nil),
+		"qits-onboarding, retired": env.Idp.ServiceClientToken(t, "qits-onboarding"),
+		"another service":          env.Idp.ServiceClientToken(t, "qits-idp"),
+		"another environment":      env.Idp.Mint(t, "test-qits-idp-goservice", []string{api.RoleSystem, "clients/test-qits-idp-goservice"}, nil),
+		"without its own role":     env.Idp.Mint(t, idpSub, []string{api.RoleSystem}, nil),
+		"on behalf of it":          env.Idp.Mint(t, idpSub, []string{api.RoleSystem, "clients/" + idpSub}, map[string]any{"act": map[string]any{"sub": "someone"}}),
+		"an admin":                 env.Idp.Mint(t, "alice", []string{api.RoleAdmin}, nil),
 	} {
 		if status, _, _ := post(enrollments, token, device("tablet", 9)); status != http.StatusForbidden {
 			t.Errorf("%s enrolls: %d", what, status)
 		}
+	}
+
+	// Nobody hands a device to another owner any more, the idp neither.
+	req, err := http.NewRequest("POST", env.URL+enrollments+"/"+first.PeerID+"/owner", strings.NewReader(`{"ownerUserId":"alice"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+idp)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("hand over: %d, want 404", resp.StatusCode)
 	}
 }

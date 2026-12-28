@@ -88,11 +88,6 @@ components:
           type: string
         error:
           type: string
-    HandOverRequest:
-      type: object
-      properties:
-        ownerUserId:
-          type: string
     Instant:
       type: string
       format: date-time
@@ -342,7 +337,7 @@ paths:
         - qits:system
   /network-access/api/enrollments:
     post:
-      summary: qits-onboarding or qits-idp registers an ACTIVE device for an owner and
+      summary: qits-idp registers an ACTIVE device for an owner and
         gets its tunnel parameters
       description: "qits-idp may ask again: the same owner and public key get the device they\
         \ have already, whatever the name. One that was revoked is not registered again."
@@ -355,8 +350,8 @@ paths:
         required: true
       responses:
         "201":
-          description: "The new enrolled DEVICE's tunnel parameters, as GET /peers/{id}/tunnel. For\
-            \ qits-idp also those of the device that is there already"
+          description: "The DEVICE's tunnel parameters, as GET /peers/{id}/tunnel, also those of\
+            \ the device that is there already"
           content:
             application/json:
               schema:
@@ -364,58 +359,16 @@ paths:
         "400":
           description: "A bad owner, name, public key or management"
         "403":
-          description: The caller is neither qits-onboarding's nor qits-idp's own client
+          description: The caller is not qits-idp's own client
         "409":
-          description: "For qits-onboarding error taken: a duplicate public key, a duplicate name, or\
-            \ a full address pool. For qits-idp error name-taken, key-taken or full instead, and\
-            \ revoked: the owner had a device with this key, and it was revoked"
+          description: "error name-taken, key-taken or full, or revoked: the owner had a device\
+            \ with this key, and it was revoked"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
         "503":
           description: "error no-edge: no edge has reported itself"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-        "401":
-          description: Not Authorized
-      tags:
-      - Enrollments Resource
-      security:
-      - SecurityScheme:
-        - qits:system
-  /network-access/api/enrollments/{peerId}/owner:
-    post:
-      summary: qits-onboarding hands an enrolled device to its new owner
-      operationId: handOverPeer
-      parameters:
-      - name: peerId
-        in: path
-        required: true
-        schema:
-          $ref: "#/components/schemas/UUID"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/HandOverRequest"
-        required: true
-      responses:
-        "200":
-          description: "The peer, owned by ownerUserId"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PeerDto"
-        "400":
-          description: A bad owner
-        "403":
-          description: The caller is not qits-onboarding's own client
-        "409":
-          description: "error not-enrolled: no ACTIVE device qits-onboarding enrolled;\
-            \ error taken: the new owner already has an active peer of this name"
           content:
             application/json:
               schema:

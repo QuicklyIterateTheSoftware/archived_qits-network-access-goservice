@@ -52,9 +52,6 @@ func TestADeviceIsEnrolledOnceHoweverOftenItAsks(t *testing.T) {
 	if _, err := enroll("phone", 1, other); reasonOf(err) != domain.CodeKeyTaken {
 		t.Errorf("the key of another owner: %v", err)
 	}
-	if _, err := env.Registry.HandOver(ctx, first.ID, other, "dev-qits-onboarding"); err == nil {
-		t.Error("qits-onboarding handed a device of qits-idp to another owner")
-	}
 
 	// Taken away, it does not come back by itself, under no name.
 	if _, err := env.Registry.Revoke(ctx, first.ID, "admin", domain.ReasonRevoked); err != nil {
@@ -66,7 +63,7 @@ func TestADeviceIsEnrolledOnceHoweverOftenItAsks(t *testing.T) {
 		}
 	}
 	// Its owner may still add it by hand, which is another door, and then it is there.
-	back, err := env.Registry.RegisterDevice(ctx, "phone", testkit.Key(1), domain.ManagementManual, person, person, false)
+	back, err := env.Registry.RegisterDevice(ctx, "phone", testkit.Key(1), domain.ManagementManual, person, person)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +80,7 @@ func TestTheSameDeviceAsksInParallel(t *testing.T) {
 		wg.Go(func() {
 			// A third come through the door of the owner's own page, which does not take the lock.
 			if i%3 == 0 {
-				_, _ = env.Registry.RegisterDevice(context.Background(), "phone", testkit.Key(1), domain.ManagementManual, person, person, false)
+				_, _ = env.Registry.RegisterDevice(context.Background(), "phone", testkit.Key(1), domain.ManagementManual, person, person)
 			}
 			peers[i], errs[i] = env.Registry.EnrollDevice(context.Background(), "phone", testkit.Key(1), domain.ManagementClient, person, idpCaller)
 		})
@@ -143,7 +140,7 @@ func TestADeviceRemovedDuringARepeatStaysRemoved(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	peer, err := env.Registry.RegisterDevice(ctx, "phone", testkit.Key(1), domain.ManagementClient, person, person, false)
+	peer, err := env.Registry.RegisterDevice(ctx, "phone", testkit.Key(1), domain.ManagementClient, person, person)
 	if err != nil {
 		t.Fatal(err)
 	}

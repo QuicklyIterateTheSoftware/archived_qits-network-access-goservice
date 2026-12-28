@@ -180,21 +180,20 @@ func run(ctx context.Context, listening func(plain, secure net.Addr)) error {
 
 	validator := auth.NewValidator()
 	srv := api.New(api.Options{
-		Environment:           cfg.Environment,
-		OnboardingApplication: cfg.OnboardingApplication,
-		IdpApplication:        cfg.IdpApplication,
-		NodeTunnelPath:        cfg.NodeTunnelPath,
-		CompanionImage:        cfg.CompanionImage,
-		CompanionEntrypoint:   cfg.CompanionEntrypoint,
-		CompanionUser:         cfg.CompanionUser,
-		Version:               cfg.Version,
-		Registry:              registry,
-		Edges:                 edges,
-		Changes:               changes,
-		Registrations:         systemClient,
-		Validator:             validator,
-		Health:                &probes,
-		Log:                   log,
+		Environment:         cfg.Environment,
+		IdpApplication:      cfg.IdpApplication,
+		NodeTunnelPath:      cfg.NodeTunnelPath,
+		CompanionImage:      cfg.CompanionImage,
+		CompanionEntrypoint: cfg.CompanionEntrypoint,
+		CompanionUser:       cfg.CompanionUser,
+		Version:             cfg.Version,
+		Registry:            registry,
+		Edges:               edges,
+		Changes:             changes,
+		Registrations:       systemClient,
+		Validator:           validator,
+		Health:              &probes,
+		Log:                 log,
 	})
 
 	var ingressOpts ingress.Options

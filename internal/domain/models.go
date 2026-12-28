@@ -63,7 +63,6 @@ type Peer struct {
 	RevokedBy         *string
 	RevokeReason      *RevokeReason
 	ConfigRoutedCIDRs *string
-	Enrolled          bool
 }
 
 // Node is one joined qits-system target row (na_node).
@@ -221,7 +220,6 @@ func peerFromGetRow(r store.GetPeerRow) Peer {
 		RevokedBy:         r.RevokedBy,
 		RevokeReason:      revokeReasonPtr(r.RevokeReason),
 		ConfigRoutedCIDRs: r.ConfigRoutedCidrs,
-		Enrolled:          r.Enrolled,
 	}
 }
 

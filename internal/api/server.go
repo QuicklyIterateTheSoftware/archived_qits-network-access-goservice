@@ -34,10 +34,9 @@ const (
 
 	VersionHeader = "X-Qits-Version"
 
-	errNoEdge         = "no edge has reported itself"
-	errOnlyOnboarding = "only qits-onboarding enrolls peers"
-	errOnlyEnrollers  = "only qits-onboarding and qits-idp enroll peers"
-	errRunnerRefused  = "not this target's runner"
+	errNoEdge        = "no edge has reported itself"
+	errOnlyIdp       = "only qits-idp enrolls peers"
+	errRunnerRefused = "not this target's runner"
 
 	maxWait = 30 * time.Second
 	recheck = 1 * time.Second
@@ -52,14 +51,13 @@ type Mux interface {
 
 // Options wires the HTTP server's dependencies.
 type Options struct {
-	Environment           string
-	OnboardingApplication string
-	IdpApplication        string
-	NodeTunnelPath        string
-	CompanionImage        string
-	CompanionEntrypoint   string
-	CompanionUser         string
-	Version               string
+	Environment         string
+	IdpApplication      string
+	NodeTunnelPath      string
+	CompanionImage      string
+	CompanionEntrypoint string
+	CompanionUser       string
+	Version             string
 
 	Registry      *domain.PeerRegistry
 	Edges         *domain.PrivateEdges
@@ -121,7 +119,6 @@ func (s *Server) RegisterDocumented(m Mux) {
 
 	// Enrollments
 	handle("POST "+apiPrefix+"/enrollments", systemOnlyRoles, s.enrollPeer)
-	handle("POST "+apiPrefix+"/enrollments/{peerId}/owner", systemOnlyRoles, s.handOverPeer)
 
 	// Nodes
 	handle("GET "+apiPrefix+"/nodes", readRoles, s.getNodes)
@@ -167,10 +164,9 @@ func (s *Server) getCompanion(w http.ResponseWriter, r *http.Request) {
 func (s *Server) enrollPeer(w http.ResponseWriter, r *http.Request) {
 	claims := auth.ClaimsFrom(r.Context())
 	caller := subjectOf(claims)
-	forIdp := isOwnServiceClient(claims, s.opts.Environment, s.opts.IdpApplication)
-	if !forIdp && !isOwnServiceClient(claims, s.opts.Environment, s.opts.OnboardingApplication) {
+	if !isOwnServiceClient(claims, s.opts.Environment, s.opts.IdpApplication) {
 		s.opts.Log.Warn("caller may not enroll peers", "caller", caller)
-		s.writeError(w, r, domain.Forbidden(errOnlyEnrollers))
+		s.writeError(w, r, domain.Forbidden(errOnlyIdp))
 		return
 	}
 	var req EnrollRequest
@@ -204,20 +200,10 @@ func (s *Server) enrollPeer(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, &domain.Error{Kind: domain.KindUnavailable, Code: domain.CodeNoEdge, Message: errNoEdge})
 		return
 	}
-	var peer domain.Peer
-	if forIdp {
-		peer, err = s.opts.Registry.EnrollDevice(r.Context(), req.Name, req.PublicKey, mgmt, owner, caller)
-	} else {
-		peer, err = s.opts.Registry.RegisterDevice(r.Context(), req.Name, req.PublicKey, mgmt, owner, caller, true)
-	}
+	peer, err := s.opts.Registry.EnrollDevice(r.Context(), req.Name, req.PublicKey, mgmt, owner, caller)
 	if err != nil {
 		if de, ok := domain.AsError(err); ok && de.Kind == domain.KindConflict {
-			code := domain.CodeTaken
-			if forIdp {
-				code = de.Reason
-			}
-			s.writeError(w, r, de.WithCode(code))
-			return
+			err = de.WithCode(de.Reason)
 		}
 		s.writeError(w, r, err)
 		return
@@ -231,43 +217,6 @@ func (s *Server) enrollPeer(w http.ResponseWriter, r *http.Request) {
 		TunnelIP: peer.TunnelIP,
 		Edge:     edgeDtoOf(*edge),
 	})
-}
-
-func (s *Server) handOverPeer(w http.ResponseWriter, r *http.Request) {
-	caller, ok := s.requireOnboarding(w, r)
-	if !ok {
-		return
-	}
-	peerID, ok := parsePathUUID(w, r, "peerId")
-	if !ok {
-		return
-	}
-	var req HandOverRequest
-	if !decodeRequiredJSON(w, r, &req, "a body {ownerUserId} is required") {
-		return
-	}
-	peer, err := s.opts.Registry.HandOver(r.Context(), peerID, req.OwnerUserID, caller)
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	edge, err := s.opts.Registry.PrivateEdge(r.Context())
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, peerDtoOf(peer, edge))
-}
-
-func (s *Server) requireOnboarding(w http.ResponseWriter, r *http.Request) (string, bool) {
-	claims := auth.ClaimsFrom(r.Context())
-	caller := subjectOf(claims)
-	if !isOwnServiceClient(claims, s.opts.Environment, s.opts.OnboardingApplication) {
-		s.opts.Log.Warn("caller may not enroll peers", "caller", caller)
-		s.writeError(w, r, domain.Forbidden(errOnlyOnboarding))
-		return "", false
-	}
-	return caller, true
 }
 
 // --- Peers ---
@@ -369,7 +318,7 @@ func (s *Server) createPeer(w http.ResponseWriter, r *http.Request) {
 		mgmt = parsed
 	}
 	caller := subjectOf(auth.ClaimsFrom(r.Context()))
-	peer, err := s.opts.Registry.RegisterDevice(r.Context(), req.Name, req.PublicKey, mgmt, caller, caller, false)
+	peer, err := s.opts.Registry.RegisterDevice(r.Context(), req.Name, req.PublicKey, mgmt, caller, caller)
 	if err != nil {
 		s.writeError(w, r, err)
 		return

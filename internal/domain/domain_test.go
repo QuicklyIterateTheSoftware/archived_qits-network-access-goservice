@@ -44,7 +44,7 @@ func TestTunnelNetworkAndValidation(t *testing.T) {
 	if _, err := domain.ValidatePublicKey("short"); err == nil {
 		t.Fatal("expected invalid public key error")
 	}
-	if _, err := domain.ValidateOwner("dev-qits-onboarding"); err != nil {
+	if _, err := domain.ValidateOwner("dev-qits-ci"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := domain.ValidateOwner("bad owner"); err == nil {
@@ -105,25 +105,25 @@ func TestPeerRegistryLifecycleAndPoolExhaustion(t *testing.T) {
 	env := testkit.Start(t, testkit.Options{TunnelCIDR: "100.96.0.0/29", FirstHost: 5})
 	ctx := context.Background()
 
-	p1, err := env.Registry.RegisterDevice(ctx, "laptop", testkit.Key(10), domain.ManagementManual, "alice", "alice", false)
+	p1, err := env.Registry.RegisterDevice(ctx, "laptop", testkit.Key(10), domain.ManagementManual, "alice", "alice")
 	if err != nil || p1.TunnelIP != "100.96.0.5" {
 		t.Fatalf("p1: %+v, %v", p1, err)
 	}
 	// Duplicate key -> 409
-	if _, err := env.Registry.RegisterDevice(ctx, "other", testkit.Key(10), domain.ManagementManual, "bob", "bob", false); err == nil {
+	if _, err := env.Registry.RegisterDevice(ctx, "other", testkit.Key(10), domain.ManagementManual, "bob", "bob"); err == nil {
 		t.Fatal("expected duplicate key conflict")
 	}
 	// Duplicate name for same owner -> 409
-	if _, err := env.Registry.RegisterDevice(ctx, "laptop", testkit.Key(11), domain.ManagementManual, "alice", "alice", false); err == nil {
+	if _, err := env.Registry.RegisterDevice(ctx, "laptop", testkit.Key(11), domain.ManagementManual, "alice", "alice"); err == nil {
 		t.Fatal("expected duplicate name conflict")
 	}
 	// Second peer fills the 2-slot pool
-	p2, err := env.Registry.RegisterDevice(ctx, "phone", testkit.Key(11), domain.ManagementClient, "alice", "alice", false)
+	p2, err := env.Registry.RegisterDevice(ctx, "phone", testkit.Key(11), domain.ManagementClient, "alice", "alice")
 	if err != nil || p2.TunnelIP != "100.96.0.6" {
 		t.Fatalf("p2: %+v, %v", p2, err)
 	}
 	// Third peer -> pool exhausted 409
-	if _, err := env.Registry.RegisterDevice(ctx, "tablet", testkit.Key(12), domain.ManagementManual, "alice", "alice", false); err == nil {
+	if _, err := env.Registry.RegisterDevice(ctx, "tablet", testkit.Key(12), domain.ManagementManual, "alice", "alice"); err == nil {
 		t.Fatal("expected pool exhausted conflict")
 	}
 	// Revoking p1 frees .5
@@ -171,8 +171,8 @@ func TestPeerRegistryLifecycleAndPoolExhaustion(t *testing.T) {
 }
 
 func TestDomainErrorsAndTunnelHelpers(t *testing.T) {
-	e := domain.BadRequest("bad").WithCode(domain.CodeTaken)
-	if e.Error() != "bad" || e.Code != domain.CodeTaken || e.Kind != domain.KindBadRequest {
+	e := domain.BadRequest("bad").WithCode(domain.CodeNoEdge)
+	if e.Error() != "bad" || e.Code != domain.CodeNoEdge || e.Kind != domain.KindBadRequest {
 		t.Fatalf("unexpected error: %+v", e)
 	}
 	for _, tc := range []struct {
@@ -339,21 +339,21 @@ func TestPrivateEdgesReportRemoveAndFallback(t *testing.T) {
 	}
 }
 
-func TestRegistryReadsClaimHandOverAndCleanup(t *testing.T) {
+func TestRegistryReadsClaimAndCleanup(t *testing.T) {
 	env := testkit.Start(t, testkit.Options{})
 	ctx := context.Background()
 	env.SeedGateway(t)
 
 	// Device registration rejects PLATFORM management
-	if _, err := env.Registry.RegisterDevice(ctx, "bad", testkit.Key(30), domain.ManagementPlatform, "alice", "alice", false); err == nil {
+	if _, err := env.Registry.RegisterDevice(ctx, "bad", testkit.Key(30), domain.ManagementPlatform, "alice", "alice"); err == nil {
 		t.Fatal("expected error for PLATFORM device")
 	}
 
-	dev, err := env.Registry.RegisterDevice(ctx, "laptop", testkit.Key(31), domain.ManagementManual, "alice", "alice", false)
+	dev, err := env.Registry.RegisterDevice(ctx, "laptop", testkit.Key(31), domain.ManagementManual, "alice", "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
-	enrolled, err := env.Registry.RegisterDevice(ctx, "phone", testkit.Key(32), domain.ManagementManual, "dev-qits-onboarding", "dev-qits-onboarding", true)
+	_, err = env.Registry.RegisterDevice(ctx, "phone", testkit.Key(32), domain.ManagementManual, "dev-qits-ci", "dev-qits-ci")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,35 +438,6 @@ func TestRegistryReadsClaimHandOverAndCleanup(t *testing.T) {
 		t.Fatalf("Claim idempotent: %+v, err=%v", claimedAgain, err)
 	}
 
-	// HandOver: invalid owner, bad/missing/non-enrolled peer, name conflict, happy path, idempotent
-	if _, err := env.Registry.HandOver(ctx, enrolled.ID, "bad owner", "dev-qits-onboarding"); err == nil {
-		t.Fatal("expected 400 on bad owner")
-	}
-	if _, err := env.Registry.HandOver(ctx, "bad-uuid", "bob", "dev-qits-onboarding"); err == nil {
-		t.Fatal("expected conflict on bad uuid")
-	}
-	if _, err := env.Registry.HandOver(ctx, "00000000-0000-0000-0000-000000000000", "bob", "dev-qits-onboarding"); err == nil {
-		t.Fatal("expected conflict on missing peer")
-	}
-	if _, err := env.Registry.HandOver(ctx, dev.ID, "bob", "dev-qits-onboarding"); err == nil {
-		t.Fatal("expected conflict on non-enrolled peer")
-	}
-	// Give bob a conflicting device named "phone"
-	if _, err := env.Registry.RegisterDevice(ctx, "phone", testkit.Key(34), domain.ManagementManual, "bob", "bob", false); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := env.Registry.HandOver(ctx, enrolled.ID, "bob", "dev-qits-onboarding"); err == nil {
-		t.Fatal("expected conflict when new owner already has peer named phone")
-	}
-	handed, err := env.Registry.HandOver(ctx, enrolled.ID, "carol", "dev-qits-onboarding")
-	if err != nil || handed.OwnerUserID == nil || *handed.OwnerUserID != "carol" {
-		t.Fatalf("HandOver: %+v, err=%v", handed, err)
-	}
-	// Idempotent handover to same owner
-	if same, err := env.Registry.HandOver(ctx, enrolled.ID, "carol", "dev-qits-onboarding"); err != nil || *same.OwnerUserID != "carol" {
-		t.Fatalf("HandOver idempotent: %+v, err=%v", same, err)
-	}
-
 	// RevokeDevicesOf + Claim revoked peer (409)
 	if n, err := env.Registry.RevokeDevicesOf(ctx, "alice", "qits-idp"); err != nil || n != 1 {
 		t.Fatalf("RevokeDevicesOf: n=%d err=%v", n, err)
@@ -548,7 +519,7 @@ func TestRegistryReadsClaimHandOverAndCleanup(t *testing.T) {
 		FirstHost:  5,
 		UserNames:  testkit.StaticUserNames{Map: map[string]string{"11111111-1111-1111-1111-111111111111": "alice"}},
 	})
-	d1, err := envSmall.Registry.RegisterDevice(ctx, "d1", testkit.Key(80), domain.ManagementManual, "11111111-1111-1111-1111-111111111111", "alice", false)
+	d1, err := envSmall.Registry.RegisterDevice(ctx, "d1", testkit.Key(80), domain.ManagementManual, "11111111-1111-1111-1111-111111111111", "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -584,7 +555,7 @@ func TestRegistryReadsClaimHandOverAndCleanup(t *testing.T) {
 		t.Fatalf("NodeDeleted missing: deleted=%v err=%v", deleted, err)
 	}
 	// Custom clock & PeerRegistered with resolved ownerName
-	d2, err := envSmall.Registry.RegisterDevice(ctx, "d2", testkit.Key(84), domain.ManagementClient, "11111111-1111-1111-1111-111111111111", "alice", false)
+	d2, err := envSmall.Registry.RegisterDevice(ctx, "d2", testkit.Key(84), domain.ManagementClient, "11111111-1111-1111-1111-111111111111", "alice")
 	if err != nil || !d2.CreatedAt.Equal(fixed) {
 		t.Fatalf("d2 with fixed clock: %+v, %v", d2, err)
 	}
@@ -668,14 +639,11 @@ func TestTunnelAndEdgeValidationDeepEdgeCases(t *testing.T) {
 	if err := env.Registry.ServedConfig(ctx, id, domain.PrivateEdge{}); err == nil {
 		t.Fatal("expected ServedConfig error on closed pool")
 	}
-	if _, err := env.Registry.RegisterDevice(ctx, "a", testkit.Key(70), domain.ManagementManual, "alice", "alice", false); err == nil {
+	if _, err := env.Registry.RegisterDevice(ctx, "a", testkit.Key(70), domain.ManagementManual, "alice", "alice"); err == nil {
 		t.Fatal("expected RegisterDevice error on closed pool")
 	}
 	if _, err := env.Registry.Claim(ctx, id, "alice"); err == nil {
 		t.Fatal("expected Claim error on closed pool")
-	}
-	if _, err := env.Registry.HandOver(ctx, id, "alice", "dev-qits-onboarding"); err == nil {
-		t.Fatal("expected HandOver error on closed pool")
 	}
 	if _, err := env.Registry.Revoke(ctx, id, "alice", domain.ReasonRevoked); err == nil {
 		t.Fatal("expected Revoke error on closed pool")

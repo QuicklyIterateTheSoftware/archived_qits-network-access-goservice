@@ -15,7 +15,6 @@ import (
 var allOperations = []string{
 	"getCompanion",
 	"enrollPeer",
-	"handOverPeer",
 	"getNodes",
 	"getNodeTunnel",
 	"getNode",
@@ -120,10 +119,10 @@ func golden(t *testing.T, env *testkit.Env, s *states) contracts.GoldenOptions {
 			case strings.HasPrefix(p, "/network-access/api/private-edges/") && !strings.HasSuffix(p, "/upload-limit") && (r.Method == http.MethodPut || strings.HasSuffix(p, "/peers")):
 				caller = "qits-gateway"
 			case strings.HasSuffix(p, "/moved"): // only a service may
-				caller = "qits-onboarding"
+				caller = "qits-idp-goservice"
 			case strings.HasPrefix(p, "/network-access/api/enrollments"):
 				if caller == "" {
-					caller = "qits-onboarding"
+					caller = "qits-idp-goservice"
 				}
 			}
 			r.Header.Set("Authorization", s.bearerForApp(caller))

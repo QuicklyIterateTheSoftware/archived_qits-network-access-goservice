@@ -51,8 +51,6 @@ func AsError(err error) (*Error, bool) {
 
 // Machine-readable conflict/unavailability error codes (qits-4229).
 const (
-	CodeTaken       = "taken"
-	CodeNotEnrolled = "not-enrolled"
 	CodeNoEdge      = "no-edge"
 	CodeOtherDevice = "other-device" // the token is that of a phone, which adds no other device (qits-5348)
 )

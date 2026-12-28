@@ -311,20 +311,19 @@ func Start(t testing.TB, opts Options) *Env {
 
 	validator := &auth.Validator{IdpURL: idp.URL}
 	handler := api.New(api.Options{
-		Environment:           "dev",
-		OnboardingApplication: "qits-onboarding",
-		IdpApplication:        "qits-idp-goservice",
-		NodeTunnelPath:        nodeTunnelFile,
-		CompanionImage:        companionImage,
-		CompanionEntrypoint:   "/work/companion/qits-access-companion",
-		CompanionUser:         "65532:65532",
-		Version:               SuiteVersion,
-		Registry:              registry,
-		Edges:                 edges,
-		Changes:               changes,
-		Registrations:         opts.Registrations,
-		Validator:             validator,
-		Health:                &probes,
+		Environment:         "dev",
+		IdpApplication:      "qits-idp-goservice",
+		NodeTunnelPath:      nodeTunnelFile,
+		CompanionImage:      companionImage,
+		CompanionEntrypoint: "/work/companion/qits-access-companion",
+		CompanionUser:       "65532:65532",
+		Version:             SuiteVersion,
+		Registry:            registry,
+		Edges:               edges,
+		Changes:             changes,
+		Registrations:       opts.Registrations,
+		Validator:           validator,
+		Health:              &probes,
 	})
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
@@ -410,16 +409,6 @@ func (e *Env) SeedUploadLimit(t testing.TB, mbit int32, until time.Time) {
 
 func (e *Env) SeedDevice(t testing.TB, id, name, key, tunnelIP, owner string) {
 	t.Helper()
-	e.seedDevice(t, id, name, key, tunnelIP, owner, owner, false)
-}
-
-func (e *Env) SeedEnrolledDevice(t testing.TB, id, name, key, tunnelIP, owner string) {
-	t.Helper()
-	e.seedDevice(t, id, name, key, tunnelIP, owner, "dev-qits-onboarding", true)
-}
-
-func (e *Env) seedDevice(t testing.TB, id, name, key, tunnelIP, owner, createdBy string, enrolled bool) {
-	t.Helper()
 	u := uuid.MustParse(id)
 	ts := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
 	ownerCopy := owner
@@ -433,8 +422,7 @@ func (e *Env) seedDevice(t testing.TB, id, name, key, tunnelIP, owner, createdBy
 		OwnerUserID: &ownerCopy,
 		Status:      string(domain.StatusActive),
 		CreatedAt:   pgtype.Timestamptz{Time: ts, Valid: true},
-		CreatedBy:   createdBy,
-		Enrolled:    enrolled,
+		CreatedBy:   owner,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -466,7 +454,6 @@ func (e *Env) SeedNode(t testing.TB, targetID, name, peerID, key, tunnelIP strin
 		Status:     string(domain.StatusActive),
 		CreatedAt:  pgtype.Timestamptz{Time: ts, Valid: true},
 		CreatedBy:  "dev-qits-system",
-		Enrolled:   false,
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -30,25 +30,6 @@ func (q *Queries) CountActivePeerByOwnerAndName(ctx context.Context, arg CountAc
 	return count, err
 }
 
-const countActivePeerByOwnerAndNameExcluding = `-- name: CountActivePeerByOwnerAndNameExcluding :one
-select count(*)
-from na_peer
-where owner_user_id = $1 and name = $2 and status = 'ACTIVE' and id <> $3
-`
-
-type CountActivePeerByOwnerAndNameExcludingParams struct {
-	OwnerUserID *string
-	Name        string
-	ID          pgtype.UUID
-}
-
-func (q *Queries) CountActivePeerByOwnerAndNameExcluding(ctx context.Context, arg CountActivePeerByOwnerAndNameExcludingParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countActivePeerByOwnerAndNameExcluding, arg.OwnerUserID, arg.Name, arg.ID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countActivePeerByPublicKey = `-- name: CountActivePeerByPublicKey :one
 select count(*)
 from na_peer
@@ -908,22 +889,6 @@ type UpdatePeerManagementParams struct {
 
 func (q *Queries) UpdatePeerManagement(ctx context.Context, arg UpdatePeerManagementParams) error {
 	_, err := q.db.Exec(ctx, updatePeerManagement, arg.ID, arg.Management)
-	return err
-}
-
-const updatePeerOwner = `-- name: UpdatePeerOwner :exec
-update na_peer
-set owner_user_id = $2
-where id = $1
-`
-
-type UpdatePeerOwnerParams struct {
-	ID          pgtype.UUID
-	OwnerUserID *string
-}
-
-func (q *Queries) UpdatePeerOwner(ctx context.Context, arg UpdatePeerOwnerParams) error {
-	_, err := q.db.Exec(ctx, updatePeerOwner, arg.ID, arg.OwnerUserID)
 	return err
 }
 

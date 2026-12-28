@@ -10,26 +10,23 @@ import (
 )
 
 const (
-	stateAnAnnouncedPrivateEdge         = "an announced private edge"
-	stateADevicePeer                    = "a device peer behind an announced private edge"
-	stateADeviceWithAnApp               = "a device with a WireGuard app behind an announced private edge"
-	stateAJoinedNode                    = "a joined node"
-	stateATargetToJoin                  = "a target to join behind an announced private edge"
-	stateADevicePeerBehindGateway       = "a device peer behind a gateway that routes the overlay"
-	stateADevicePeerBehindLimit         = "a device peer behind a gateway with an upload limit"
-	stateAWorkstationToConnect          = "a workstation to connect behind an announced private edge"
-	stateADeviceToEnroll                = "a device to enroll behind an announced private edge"
-	stateAnEnrolledDevice               = "an enrolled device peer behind an announced private edge"
-	stateADeviceOfTheIdp                = "a device to enroll for qits-idp behind an announced private edge"
-	stateADeviceTheIdpEnrolled          = "a device qits-idp enrolled behind an announced private edge"
-	stateADeviceTakenFromTheIdp         = "a revoked device qits-idp enrolled behind an announced private edge"
-	stateANameTakenForTheIdp            = "a device to enroll for qits-idp whose name its owner has already"
-	stateNoEdgeYet                      = "no private edge has reported itself"
-	stateAnEnrolledDeviceAnotherClient  = "an enrolled device peer asked about by a service client other than qits-onboarding"
+	stateAnAnnouncedPrivateEdge   = "an announced private edge"
+	stateADevicePeer              = "a device peer behind an announced private edge"
+	stateADeviceWithAnApp         = "a device with a WireGuard app behind an announced private edge"
+	stateAJoinedNode              = "a joined node"
+	stateATargetToJoin            = "a target to join behind an announced private edge"
+	stateADevicePeerBehindGateway = "a device peer behind a gateway that routes the overlay"
+	stateADevicePeerBehindLimit   = "a device peer behind a gateway with an upload limit"
+	stateAWorkstationToConnect    = "a workstation to connect behind an announced private edge"
+	stateADeviceOfTheIdp          = "a device to enroll for qits-idp behind an announced private edge"
+	stateADeviceTheIdpEnrolled    = "a device qits-idp enrolled behind an announced private edge"
+	stateADeviceTakenFromTheIdp   = "a revoked device qits-idp enrolled behind an announced private edge"
+	stateANameTakenForTheIdp      = "a device to enroll for qits-idp whose name its owner has already"
+	stateNoEdgeYet                = "no private edge has reported itself"
+	stateADeviceOfAnotherClient   = "a device to enroll, asked for by a service client other than qits-idp"
 
 	operatorSubject = "operator"
 	enrolledOwner   = "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
-	newOwner        = "8d2e3f4a-5b6c-4d7e-9f80-a1b2c3d4e5f6"
 
 	devicePeerID    = "0e6b4f39-6f0e-4a55-9a1e-0c3a1e7c2a11"
 	nodeTargetID    = "4f2d9c71-8a3e-4b5f-9d6c-7e8f9a0b1c2d"
@@ -44,24 +41,22 @@ type stateResult struct {
 }
 
 type states struct {
-	t            testing.TB
-	env          *testkit.Env
-	operatorTok  string
-	gatewayTok   string
-	onboardingTk string
-	idpTok       string
-	otherClient  string
+	t           testing.TB
+	env         *testkit.Env
+	operatorTok string
+	gatewayTok  string
+	idpTok      string
+	otherClient string
 }
 
 func newStates(t testing.TB, env *testkit.Env) *states {
 	return &states{
-		t:            t,
-		env:          env,
-		operatorTok:  "Bearer " + env.Idp.Mint(t, operatorSubject, []string{api.RoleAdmin}, nil),
-		gatewayTok:   "Bearer " + env.Idp.ServiceClientToken(t, "qits-gateway"),
-		onboardingTk: "Bearer " + env.Idp.ServiceClientToken(t, "qits-onboarding"),
-		idpTok:       "Bearer " + env.Idp.ServiceClientToken(t, "qits-idp-goservice"),
-		otherClient:  "Bearer " + env.Idp.ServiceClientToken(t, "qits-ci"),
+		t:           t,
+		env:         env,
+		operatorTok: "Bearer " + env.Idp.Mint(t, operatorSubject, []string{api.RoleAdmin}, nil),
+		gatewayTok:  "Bearer " + env.Idp.ServiceClientToken(t, "qits-gateway"),
+		idpTok:      "Bearer " + env.Idp.ServiceClientToken(t, "qits-idp-goservice"),
+		otherClient: "Bearer " + env.Idp.ServiceClientToken(t, "qits-ci"),
 	}
 }
 
@@ -69,8 +64,6 @@ func (s *states) bearerForApp(app string) string {
 	switch app {
 	case "qits-gateway":
 		return s.gatewayTok
-	case "qits-onboarding":
-		return s.onboardingTk
 	case "qits-idp-goservice":
 		return s.idpTok
 	case "qits-ci":
@@ -129,27 +122,6 @@ func (s *states) handlers() map[string]func() stateResult {
 			s.env.SeedDevice(s.t, devicePeerID, "laptop", testkit.Key(3), "100.96.0.10", operatorSubject)
 			return stateResult{params: map[string]any{"peerId": devicePeerID}}
 		},
-		stateADeviceToEnroll: func() stateResult {
-			s.env.Clear(s.t)
-			s.env.SeedEdge(s.t)
-			return stateResult{
-				params:        map[string]any{"ownerUserId": enrolledOwner, "publicKey": testkit.Key(6)},
-				defaultCaller: "qits-onboarding",
-			}
-		},
-		stateAnEnrolledDevice: func() stateResult {
-			s.env.Clear(s.t)
-			s.env.SeedEdge(s.t)
-			s.env.SeedEnrolledDevice(s.t, enrolledPeerID, "phone", testkit.Key(6), "100.96.0.10", enrolledOwner)
-			return stateResult{
-				params: map[string]any{
-					"ownerUserId": enrolledOwner,
-					"peerId":      enrolledPeerID,
-					"publicKey":   testkit.Key(6),
-				},
-				defaultCaller: "qits-onboarding",
-			}
-		},
 		// The four of qits-idp's join (qits-5479).
 		stateADeviceOfTheIdp: func() stateResult {
 			s.env.Clear(s.t)
@@ -180,23 +152,14 @@ func (s *states) handlers() map[string]func() stateResult {
 		},
 		stateNoEdgeYet: func() stateResult {
 			s.env.Clear(s.t)
-			return stateResult{
-				params:        map[string]any{"ownerUserId": enrolledOwner, "publicKey": testkit.Key(6)},
-				defaultCaller: "qits-onboarding",
-			}
+			return s.ofTheIdp()
 		},
-		stateAnEnrolledDeviceAnotherClient: func() stateResult {
+		stateADeviceOfAnotherClient: func() stateResult {
 			s.env.Clear(s.t)
 			s.env.SeedEdge(s.t)
-			s.env.SeedEnrolledDevice(s.t, enrolledPeerID, "phone", testkit.Key(6), "100.96.0.10", enrolledOwner)
-			return stateResult{
-				params: map[string]any{
-					"ownerUserId": enrolledOwner,
-					"peerId":      enrolledPeerID,
-					"publicKey":   testkit.Key(6),
-				},
-				defaultCaller: "qits-ci",
-			}
+			res := s.ofTheIdp()
+			res.defaultCaller = "qits-ci"
+			return res
 		},
 	}
 }

@@ -134,9 +134,6 @@ func TestQueriesFullCRUD(t *testing.T) {
 	if n, err := tq.CountActivePeerByOwnerAndName(ctx, store.CountActivePeerByOwnerAndNameParams{OwnerUserID: &owner, Name: "laptop"}); err != nil || n != 1 {
 		t.Fatalf("CountActivePeerByOwnerAndName: %d, err=%v", n, err)
 	}
-	if n, err := tq.CountActivePeerByOwnerAndNameExcluding(ctx, store.CountActivePeerByOwnerAndNameExcludingParams{OwnerUserID: &owner, Name: "laptop", ID: peer1PG}); err != nil || n != 0 {
-		t.Fatalf("CountActivePeerByOwnerAndNameExcluding: %d, err=%v", n, err)
-	}
 	if n, err := tq.CountActivePeerByTunnelIP(ctx, netip.MustParseAddr("100.96.0.10")); err != nil || n != 1 {
 		t.Fatalf("CountActivePeerByTunnelIP: %d, err=%v", n, err)
 	}
@@ -152,10 +149,6 @@ func TestQueriesFullCRUD(t *testing.T) {
 
 	if err := tq.UpdatePeerManagement(ctx, store.UpdatePeerManagementParams{ID: peer1PG, Management: "CLIENT"}); err != nil {
 		t.Fatalf("UpdatePeerManagement: %v", err)
-	}
-	newOwner := "user-2"
-	if err := tq.UpdatePeerOwner(ctx, store.UpdatePeerOwnerParams{ID: peer1PG, OwnerUserID: &newOwner}); err != nil {
-		t.Fatalf("UpdatePeerOwner: %v", err)
 	}
 	if err := tq.UpdatePeerConfigRoutedCidrs(ctx, store.UpdatePeerConfigRoutedCidrsParams{ID: peer1PG, ConfigRoutedCidrs: &routed}); err != nil {
 		t.Fatalf("UpdatePeerConfigRoutedCidrs: %v", err)
