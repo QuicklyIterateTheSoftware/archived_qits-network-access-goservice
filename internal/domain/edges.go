@@ -105,7 +105,7 @@ func (e *PrivateEdges) Report(ctx context.Context, r EdgeReport) error {
 
 // The bounds of an upload limit. A lower one would keep a full table of connections waiting for minutes.
 const (
-	MinUploadMbit    = 5
+	MinUploadMbit    = 10
 	MaxUploadMbit    = 10000
 	MaxUploadSeconds = 86400
 )

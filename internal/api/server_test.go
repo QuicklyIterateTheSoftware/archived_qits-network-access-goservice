@@ -787,6 +787,8 @@ func TestAPhoneAddsNoOtherDevice(t *testing.T) {
 	}
 	if status, body := add(2, map[string]any{"credential_type": "cli"}); status != 201 {
 		t.Errorf("with a token of the browser or an older one: %d %s", status, body)
+	}
+}
 
 // An operator limits the uploads of a line while the gateway runs: the open long-poll answers at once, the limit ends by itself, and a
 // report of the gateway does not touch it (nodes-47).
@@ -870,7 +872,7 @@ func TestUploadLimitReachesTheGateway(t *testing.T) {
 	if status := do("PUT", edges+"qits-gateway/upload-limit", admin, `{"mbit":0}`, nil); status != 200 || peers("").UploadLimit != nil {
 		t.Fatalf("0 is no limit: %d", status)
 	}
-	for body, want := range map[string]int{`{}`: 400, `{"mbit":4}`: 400, `{"mbit":10001}`: 400, `{"mbit":-1}`: 400, `{"mbit":60,"seconds":0}`: 400, `{"mbit":60,"seconds":86401}`: 400, ``: 400} {
+	for body, want := range map[string]int{`{}`: 400, `{"mbit":9}`: 400, `{"mbit":10001}`: 400, `{"mbit":-1}`: 400, `{"mbit":60,"seconds":0}`: 400, `{"mbit":60,"seconds":86401}`: 400, ``: 400} {
 		if status := do("PUT", edges+"qits-gateway/upload-limit", admin, body, nil); status != want {
 			t.Errorf("%q: %d, want %d", body, status, want)
 		}

@@ -298,7 +298,7 @@ components:
       - mbit
       properties:
         mbit:
-          description: The limit in Mbit/s, 5 to 10000. 0 is no limit.
+          description: The limit in Mbit/s, 10 to 10000. 0 is no limit.
           type: integer
           format: int32
         seconds:
