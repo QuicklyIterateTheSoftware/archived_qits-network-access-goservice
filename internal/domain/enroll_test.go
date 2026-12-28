@@ -17,6 +17,8 @@ const (
 	idpCaller = "dev-qits-idp-goservice"
 	person    = "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
 	other     = "8d2e3f4a-5b6c-4d7e-9f80-a1b2c3d4e5f6"
+
+	seededPeer = "0b7e2a54-1c3d-4e5f-8a6b-7c8d9e0f1a2b"
 )
 
 func reasonOf(err error) string {
@@ -78,7 +80,7 @@ func TestTheSameDeviceAsksInParallel(t *testing.T) {
 	peers, errs := make([]domain.Peer, 12), make([]error, 12)
 	for i := range peers {
 		wg.Go(func() {
-			// A third come through the door of the owner's own page, which does not take the lock.
+			// A third come through the door of the owner's own page.
 			if i%3 == 0 {
 				_, _ = env.Registry.RegisterDevice(context.Background(), "phone", testkit.Key(1), domain.ManagementManual, person, person)
 			}
@@ -113,44 +115,91 @@ func TestAFullPoolIsNoTakenName(t *testing.T) {
 	}
 }
 
+// holdKey takes the lock on a public key in a transaction of its own. release ends that transaction.
+// waits returns once another transaction waits for it, and fails the test if the request answers instead.
+func holdKey(t *testing.T, env *testkit.Env, key string) (waits func(answer <-chan error), release func()) {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := env.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	if err := store.New(tx).LockPublicKey(ctx, key); err != nil {
+		t.Fatal(err)
+	}
+	holder := tx.Conn().PgConn().PID()
+	waits = func(answer <-chan error) {
+		t.Helper()
+		for n := 0; n == 0; time.Sleep(5 * time.Millisecond) {
+			select {
+			case err := <-answer:
+				t.Fatalf("it did not wait: %v", err)
+			default:
+			}
+			if err := env.Pool.QueryRow(ctx, "select count(*) from pg_locks where locktype = 'advisory' and not granted and $1::int = any(pg_blocking_pids(pid))", holder).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return waits, func() {
+		t.Helper()
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // A request that waited behind another one of the same device sees what became of it meanwhile.
 func TestADeviceRemovedDuringARepeatStaysRemoved(t *testing.T) {
 	env := testkit.Start(t, testkit.Options{})
 	ctx := context.Background()
-	first, err := env.Pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer first.Rollback(ctx)
-	if err := store.New(first).LockPublicKey(ctx, testkit.Key(1)); err != nil {
-		t.Fatal(err)
-	}
+	waits, release := holdKey(t, env, testkit.Key(1))
 	answer := make(chan error, 1)
 	go func() {
 		_, err := env.Registry.EnrollDevice(ctx, "phone", testkit.Key(1), domain.ManagementClient, person, idpCaller)
 		answer <- err
 	}()
-	for waits := 0; waits == 0; time.Sleep(5 * time.Millisecond) {
-		select {
-		case err := <-answer:
-			t.Fatalf("it did not wait: %v", err)
-		default:
-		}
-		if err := env.Pool.QueryRow(ctx, "select count(*) from pg_locks where locktype = 'advisory' and not granted").Scan(&waits); err != nil {
-			t.Fatal(err)
-		}
-	}
-	peer, err := env.Registry.RegisterDevice(ctx, "phone", testkit.Key(1), domain.ManagementClient, person, person)
-	if err != nil {
+	waits(answer)
+	// Seeded, because RegisterDevice would wait too.
+	env.SeedDevice(t, seededPeer, "phone", testkit.Key(1), "100.96.0.10", person)
+	if _, err := env.Registry.Revoke(ctx, seededPeer, "admin", domain.ReasonRevoked); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := env.Registry.Revoke(ctx, peer.ID, "admin", domain.ReasonRevoked); err != nil {
-		t.Fatal(err)
-	}
-	if err := first.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
+	release()
 	if err := <-answer; reasonOf(err) != domain.CodeRevoked {
 		t.Fatalf("%v", err)
+	}
+}
+
+// The door of the owner's own page waits for an enrollment of the same key, and then judges what is there.
+func TestRegisterDeviceWaitsForTheSameKey(t *testing.T) {
+	for name, c := range map[string]struct {
+		meanwhile func(t *testing.T, env *testkit.Env)
+		reason    string
+	}{
+		"nothing happened": {func(*testing.T, *testkit.Env) {}, ""},
+		"the key was taken": {func(t *testing.T, env *testkit.Env) {
+			env.SeedDevice(t, seededPeer, "tablet", testkit.Key(1), "100.96.0.10", other)
+		}, domain.CodeKeyTaken},
+		"the name was taken": {func(t *testing.T, env *testkit.Env) {
+			env.SeedDevice(t, seededPeer, "phone", testkit.Key(2), "100.96.0.10", person)
+		}, domain.CodeNameTaken},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := testkit.Start(t, testkit.Options{})
+			waits, release := holdKey(t, env, testkit.Key(1))
+			answer := make(chan error, 1)
+			go func() {
+				_, err := env.Registry.RegisterDevice(context.Background(), "phone", testkit.Key(1), domain.ManagementManual, person, person)
+				answer <- err
+			}()
+			waits(answer)
+			c.meanwhile(t, env)
+			release()
+			if err := <-answer; reasonOf(err) != c.reason || (c.reason == "" && err != nil) {
+				t.Fatalf("%v", err)
+			}
+		})
 	}
 }

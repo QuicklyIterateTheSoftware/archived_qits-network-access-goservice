@@ -276,7 +276,7 @@ func (r *PeerRegistry) register(ctx context.Context, name, publicKey string, man
 		}
 		constraint := violatedConstraint(err)
 		if constraint == idxPublicKey && repeatable && attempt < allocationAttempts {
-			continue // registered by another door meanwhile: look whose it is
+			continue // a node joined with this key meanwhile, JoinNode does not take the lock: look again
 		}
 		if constraint == idxPublicKey {
 			return Peer{}, conflictOf(CodeKeyTaken, errDuplicateKey)
@@ -299,12 +299,14 @@ func (r *PeerRegistry) insertDevice(ctx context.Context, name, publicKey string,
 	defer tx.Rollback(ctx)
 	q := store.New(tx)
 
+	// Under the lock no other request for a device of this key is between its look and its insert, through
+	// either door: an enrollment finds what RegisterDevice made meanwhile, and a device that is revoked right
+	// after it was made is not made again by a request that ran beside it. It stays the first statement, so
+	// who waits for it holds nothing that another transaction could wait for.
+	if err := q.LockPublicKey(ctx, publicKey); err != nil {
+		return Peer{}, false, err
+	}
 	if repeatable {
-		// Under the lock no other enrollment of this key is between its look and its insert, so one that
-		// is revoked right after it was made is not made again by a request that ran beside it.
-		if err := q.LockPublicKey(ctx, publicKey); err != nil {
-			return Peer{}, false, err
-		}
 		had, err := q.ListDevicePeersOfOwnerAndKey(ctx, store.ListDevicePeersOfOwnerAndKeyParams{OwnerUserID: &owner, PublicKey: publicKey})
 		if err != nil {
 			return Peer{}, false, err
