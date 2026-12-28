@@ -276,6 +276,40 @@
               }
             }
           ]
+        },
+        {
+          "operationId": "endMovedPeer",
+          "method": "POST",
+          "path": "/network-access/api/peers/{peerId}/moved",
+          "status": 200,
+          "file": "a-device-peer-behind-an-announced-private-edge/endMovedPeer.json",
+          "frozen": {
+            "ids": [
+              "$.id"
+            ],
+            "instants": [
+              "$.createdAt",
+              "$.revokedAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          },
+          "publishes": [
+            "PeerRevoked"
+          ],
+          "events": [
+            {
+              "name": "PeerRevoked",
+              "file": "a-device-peer-behind-an-announced-private-edge/endMovedPeer.PeerRevoked.json",
+              "frozen": {
+                "ids": [
+                  "$.peerId"
+                ],
+                "instants": [],
+                "strings": []
+              }
+            }
+          ]
         }
       ]
     },

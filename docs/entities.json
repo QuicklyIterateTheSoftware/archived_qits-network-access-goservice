@@ -71,6 +71,14 @@
           "cardinality": "single"
         },
         {
+          "operationId": "endMovedPeer",
+          "method": "POST",
+          "path": "/network-access/api/peers/{peerId}/moved",
+          "dto": "PeerDto",
+          "kind": "schema",
+          "cardinality": "single"
+        },
+        {
           "operationId": "enrollPeer",
           "method": "POST",
           "path": "/network-access/api/enrollments",
@@ -207,6 +215,14 @@
           "path": "/network-access/api/private-edges/{application}",
           "dto": null,
           "kind": null,
+          "cardinality": "single"
+        },
+        {
+          "operationId": "endMovedPeer",
+          "method": "POST",
+          "path": "/network-access/api/peers/{peerId}/moved",
+          "dto": "PeerDto",
+          "kind": "schema",
           "cardinality": "single"
         },
         {

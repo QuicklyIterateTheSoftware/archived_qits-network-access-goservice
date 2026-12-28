@@ -29,6 +29,7 @@ var allOperations = []string{
 	"claimPeer",
 	"getPeerConfig",
 	"revokePeer",
+	"endMovedPeer",
 	"getPeerTunnel",
 	"getPrivateEdge",
 	"reportPrivateEdge",

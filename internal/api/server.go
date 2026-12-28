@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -137,6 +138,7 @@ func (s *Server) RegisterDocumented(m Mux) {
 	handle("POST "+apiPrefix+"/peers/{peerId}/claim", writeRoles, s.claimPeer)
 	handle("GET "+apiPrefix+"/peers/{peerId}/config", readRoles, s.getPeerConfig)
 	handle("POST "+apiPrefix+"/peers/{peerId}/revoke", writeRoles, s.revokePeer)
+	handle("POST "+apiPrefix+"/peers/{peerId}/moved", writeRoles, s.endMovedPeer)
 	handle("GET "+apiPrefix+"/peers/{peerId}/tunnel", readRoles, s.getPeerTunnel)
 
 	// Private edges
@@ -391,12 +393,24 @@ func (s *Server) claimPeer(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) revokePeer(w http.ResponseWriter, r *http.Request) {
+	s.endPeer(w, r, func(ctx context.Context, id, caller string) (domain.Peer, error) {
+		return s.opts.Registry.Revoke(ctx, id, caller, domain.ReasonRevoked)
+	})
+}
+
+// endMovedPeer has a path of its own and is no parameter of revokePeer: a version from before it answers 404, where
+// it would ignore a parameter and remove the device for good.
+func (s *Server) endMovedPeer(w http.ResponseWriter, r *http.Request) {
+	s.endPeer(w, r, s.opts.Registry.Moved)
+}
+
+func (s *Server) endPeer(w http.ResponseWriter, r *http.Request, end func(ctx context.Context, id, caller string) (domain.Peer, error)) {
 	peerID, ok := parsePathUUID(w, r, "peerId")
 	if !ok {
 		return
 	}
 	caller := subjectOf(auth.ClaimsFrom(r.Context()))
-	peer, err := s.opts.Registry.Revoke(r.Context(), peerID, caller, domain.ReasonRevoked)
+	peer, err := end(r.Context(), peerID, caller)
 	if err != nil {
 		s.writeError(w, r, err)
 		return

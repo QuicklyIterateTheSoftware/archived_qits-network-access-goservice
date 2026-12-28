@@ -682,3 +682,37 @@ func TestHandlersTranslateDatabaseErrorsTo500AndMissingBinaryTo503(t *testing.T)
 		}
 	}
 }
+
+// A phone that moved to the nodes ends here with a reason of its own: by any other, qits-idp signs it out (qits-5348).
+func TestAMovedDeviceEndsWithAReasonOfItsOwn(t *testing.T) {
+	env := testkit.Start(t, testkit.Options{})
+	tok := env.Idp.Mint(t, "operator", []string{"qits:admin"}, nil)
+	const lost, moved, node = "00000000-0000-4000-8000-0000000000d1", "00000000-0000-4000-8000-0000000000d2", "00000000-0000-4000-8000-0000000000d3"
+	env.SeedDevice(t, lost, "lost", testkit.Key(61), "100.96.0.61", "alice")
+	env.SeedDevice(t, moved, "moved", testkit.Key(62), "100.96.0.62", "alice")
+	env.SeedNode(t, "00000000-0000-4000-8000-0000000000e1", "node-a", node, testkit.Key(63), "100.96.0.63")
+	env.Bus.Take()
+	for _, c := range []struct {
+		path   string
+		status int
+		reason string // of the event, "" for none
+	}{
+		{lost + "/revoke", 200, "REVOKED"}, {lost + "/moved", 200, ""}, // what was removed stays removed
+		{moved + "/moved", 200, "MOVED"}, {moved + "/moved", 200, ""}, {node + "/moved", 409, ""}, {"bad/moved", 404, ""},
+	} {
+		req, _ := http.NewRequest("POST", env.URL+"/network-access/api/peers/"+c.path, nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		got := ""
+		for _, e := range env.Bus.Take() {
+			got += e.Payload.(domain.PeerRevokedPayload).Reason
+		}
+		if res.StatusCode != c.status || got != c.reason {
+			t.Errorf("%s: %d %q, want %d %q", c.path, res.StatusCode, got, c.status, c.reason)
+		}
+	}
+}

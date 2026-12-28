@@ -38,3 +38,10 @@ clients may call it, each only with its own bearer (`dev-<application>`, no `act
 
 qits-idp takes a device away as any `qits:system` client can: `GET /network-access/api/peers?owner=…&status=ACTIVE`,
 then `POST /network-access/api/peers/{peerId}/revoke`.
+
+## The entry of a device that moved to the nodes (qits-5348)
+
+A phone moves to the network of the nodes with its id and key, and its entry here ends later. `PeerRevoked` says why an entry ended:
+
+- `POST …/peers/{peerId}/revoke` is `REVOKED`: somebody removed the device. qits-idp signs it out and removes it at the nodes too.
+- `POST …/peers/{peerId}/moved` is `MOVED`: the device is at the nodes and stays signed in. Only the clean-up after a move calls it, never a person who removes a lost phone.

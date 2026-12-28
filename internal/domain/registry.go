@@ -514,6 +514,9 @@ func (r *PeerRegistry) Revoke(ctx context.Context, id, caller string, reason Rev
 	if peer.Status == StatusRevoked {
 		return peer, nil
 	}
+	if reason == ReasonMoved && peer.Kind != PeerKindDevice {
+		return Peer{}, Conflict("only a device can have moved to the nodes")
+	}
 	now := r.now()
 	reasonStr := string(reason)
 	if err := q.RevokePeer(ctx, store.RevokePeerParams{
@@ -537,6 +540,11 @@ func (r *PeerRegistry) Revoke(ctx context.Context, id, caller string, reason Rev
 	r.signalChanges()
 	r.log().Info("revoked peer", "caller", caller, "peerId", peer.ID, "reason", reason)
 	return peer, nil
+}
+
+// Moved revokes the entry of a device that works at the nodes by now.
+func (r *PeerRegistry) Moved(ctx context.Context, id, caller string) (Peer, error) {
+	return r.Revoke(ctx, id, caller, ReasonMoved)
 }
 
 // JoinNode upserts the node and registers or reuses its ACTIVE NODE peer.
