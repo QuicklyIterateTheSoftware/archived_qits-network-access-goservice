@@ -789,6 +789,15 @@ func (q *Queries) ListPeers(ctx context.Context, arg ListPeersParams) ([]ListPee
 	return items, nil
 }
 
+const lockPeer = `-- name: LockPeer :exec
+select 1 from na_peer where id = $1 for update
+`
+
+func (q *Queries) LockPeer(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockPeer, id)
+	return err
+}
+
 const lockPublicKey = `-- name: LockPublicKey :exec
 select pg_advisory_xact_lock(hashtextextended('na_peer:' || $1::text, 0))
 `

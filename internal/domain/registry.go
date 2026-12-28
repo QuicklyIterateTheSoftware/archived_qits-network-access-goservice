@@ -503,6 +503,10 @@ func (r *PeerRegistry) Revoke(ctx context.Context, id, caller string, reason Rev
 	if err != nil {
 		return Peer{}, NotFound("no peer " + id)
 	}
+	// Who asks second sees what the first did: a removal beside a move has to stay a removal.
+	if err := q.LockPeer(ctx, uid); err != nil {
+		return Peer{}, err
+	}
 	row, err := q.GetPeer(ctx, uid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Peer{}, NotFound("no peer " + id)

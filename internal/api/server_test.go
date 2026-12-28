@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -737,5 +739,53 @@ func TestWhoMaySayThatADeviceMoved(t *testing.T) {
 		if _ = res.Body.Close(); res.StatusCode != c.status {
 			t.Errorf("%s: %d, want %d", c.role, res.StatusCode, c.status)
 		}
+	}
+}
+
+// Whoever is first: a removal is what stays, so that the page and the next caller see the truth.
+func TestARemovalAndAMoveAtOnce(t *testing.T) {
+	env := testkit.Start(t, testkit.Options{})
+	for i := range 30 {
+		id := fmt.Sprintf("00000000-0000-4000-8000-0000000001%02d", i)
+		env.SeedDevice(t, id, fmt.Sprintf("phone-%d", i), testkit.Key(100+i), fmt.Sprintf("100.96.0.%d", 100+i), "alice")
+		var both sync.WaitGroup
+		start := make(chan struct{})
+		for _, reason := range []domain.RevokeReason{domain.ReasonRevoked, domain.ReasonMoved} {
+			both.Go(func() {
+				<-start
+				if _, err := env.Registry.Revoke(t.Context(), id, "operator", reason); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		close(start)
+		both.Wait()
+		if peer, err := env.Registry.Get(t.Context(), id); err != nil || peer.RevokeReason == nil || *peer.RevokeReason != domain.ReasonRevoked {
+			t.Fatalf("run %d: %+v %v", i, peer.RevokeReason, err)
+		}
+	}
+}
+
+// The token of the qits app names its phone, and lives on for minutes after the phone was removed (qits-5348).
+func TestAPhoneAddsNoOtherDevice(t *testing.T) {
+	env := testkit.Start(t, testkit.Options{})
+	env.SeedEdge(t)
+	add := func(n int, claims map[string]any) (int, string) {
+		req, _ := http.NewRequest("POST", env.URL+"/network-access/api/peers", strings.NewReader(fmt.Sprintf(`{"name":"new-%d","publicKey":%q}`, n, testkit.Key(200+n))))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+env.Idp.Mint(t, "alice", []string{"qits:admin"}, claims))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		raw, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(raw)
+	}
+	if status, body := add(1, map[string]any{"credential_type": "cli", "peer_id": "00000000-0000-4000-8000-0000000000d5"}); status != 403 || !strings.Contains(body, `"error":"other-device"`) {
+		t.Errorf("with the token of a phone: %d %s", status, body)
+	}
+	if status, body := add(2, map[string]any{"credential_type": "cli"}); status != 201 {
+		t.Errorf("with a token of the browser or an older one: %d %s", status, body)
 	}
 }

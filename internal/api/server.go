@@ -346,6 +346,12 @@ func (s *Server) getPeer(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) createPeer(w http.ResponseWriter, r *http.Request) {
+	claims := auth.ClaimsFrom(r.Context())
+	// The token of the qits app outlives the removal of its phone by minutes. A new entry has a new id, so it is never that phone.
+	if claims != nil && jwtStringClaim(claims.Raw, "peer_id") != "" {
+		s.writeError(w, r, domain.Forbidden("the token is that of a phone, which adds no other device: use the browser").WithCode(domain.CodeOtherDevice))
+		return
+	}
 	var req CreatePeerRequest
 	if !decodeRequiredJSON(w, r, &req, "a body {name, publicKey} is required") {
 		return

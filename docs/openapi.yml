@@ -694,7 +694,7 @@ paths:
         "401":
           description: Not Authorized
         "403":
-          description: Not Allowed
+          description: "Not Allowed; other-device: the token is that of a phone (claim peer_id), which adds no other device"
       tags:
       - Peers Resource
       security:
