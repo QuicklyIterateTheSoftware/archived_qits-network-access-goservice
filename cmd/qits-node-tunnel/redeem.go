@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"strings"
 
-	"qits.wohlben.eu/qits-integrations-golib/downloadkey"
+	"qits.wohlben.eu/qits-network-access-goservice/internal/client/downloadkey"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/client/tunnel"
 )
 
@@ -84,7 +84,7 @@ func (j *joiner) redeem(args []string, env func(string) string) int {
 	if !ok {
 		// An old-shape token carries none; the install script may hand the key over on its own.
 		if envKey := strings.TrimSpace(env(onboardingKeyEnv)); envKey != "" {
-			if _, err := downloadkey.Parse(envKey); err != nil {
+			if !downloadkey.WellFormed(envKey) {
 				fmt.Fprintf(j.stderr, "%s is not a download key\n", onboardingKeyEnv)
 				return exitUsage
 			}

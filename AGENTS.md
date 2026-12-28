@@ -6,9 +6,9 @@ Unified Go implementation of `qits-network-access` (qits-4248), carrying the HTT
 ## Layout
 
 - `cmd/qits-network-access-goservice/` — HTTP/TLS service entrypoint (`-ldflags "-X main.version=..."`).
-- `cmd/qits-node-tunnel/` — static Linux node helper served by `GET /network-access/api/nodes/qits-node-tunnel`.
+- `cmd/qits-node-tunnel/` — static Linux node helper served by `GET /network-access/api/nodes/qits-node-tunnel`. It uses no qits library: Go writes each module's version into the binary, so every bump would restart the tunnel of every node (qits-5593, `dependencies_test.go`).
 - `cmd/qits-access-companion/` — workstation companion container binary carried at `/work/companion/qits-access-companion`.
-- `internal/client/{keys,tunnel,wgipc}` — WireGuard key, tunnel config, and userspace UAPI packages shared by the client binaries.
+- `internal/client/{downloadkey,keys,tunnel,wgipc}` — download key reading, WireGuard key, tunnel config, and userspace UAPI packages shared by the client binaries.
 - `migrations/` — `V0001__network_access.sql` and Flyway/eventstream cutover handoff (`migrations.go`).
 - `internal/store/` — `sqlc` generated `pgx/v5` queries (`sqlc generate && sqlc vet`).
 - `internal/domain/` — tunnel allocation, validation, WireGuard config rendering, long-poll hub, peer registry, private edges, events.
