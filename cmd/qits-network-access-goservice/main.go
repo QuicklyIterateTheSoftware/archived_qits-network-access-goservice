@@ -26,7 +26,6 @@ import (
 	"qits.wohlben.eu/qits-network-access-goservice/internal/certificate"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/config"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/domain"
-	"qits.wohlben.eu/qits-network-access-goservice/internal/idp"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/ingress"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/system"
 	"qits.wohlben.eu/qits-network-access-goservice/migrations"
@@ -130,15 +129,13 @@ func run(ctx context.Context, listening func(plain, secure net.Addr)) error {
 	}
 
 	changes := domain.NewPeerChanges()
-	userNames := idp.NewUserNames(cfg.IdpURL, tokens, telemetry.Logger("idp"))
 	systemClient := system.New(cfg.SystemURL, tokens, telemetry.Logger("system"))
 
 	registry := &domain.PeerRegistry{
-		Pool:      pool,
-		Network:   network,
-		UserNames: userNames,
-		Changes:   changes,
-		Log:       log,
+		Pool:    pool,
+		Network: network,
+		Changes: changes,
+		Log:     log,
 	}
 	edges := &domain.PrivateEdges{
 		Pool: pool,

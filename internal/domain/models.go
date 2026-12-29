@@ -112,11 +112,6 @@ type ActiveSet struct {
 	Peers    []Peer
 }
 
-// UserNames resolves a subject to its readable display name for PeerRegistered.
-type UserNames interface {
-	Of(subject string) *string
-}
-
 func pgUUID(s string) (pgtype.UUID, error) {
 	u, err := uuid.Parse(s)
 	if err != nil {

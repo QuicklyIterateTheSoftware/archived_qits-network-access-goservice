@@ -169,25 +169,6 @@ func (b *Bus) Names() []string {
 	return out
 }
 
-// StaticUserNames resolves subjects from an in-memory map (non-UUIDs returned as-is).
-type StaticUserNames struct {
-	Map map[string]string
-}
-
-func (s StaticUserNames) Of(subject string) *string {
-	if subject == "" {
-		return nil
-	}
-	if _, err := uuid.Parse(subject); err != nil || len(subject) != 36 {
-		c := subject
-		return &c
-	}
-	if v, ok := s.Map[subject]; ok {
-		return &v
-	}
-	return nil
-}
-
 // FakeChecker stubs qits-system's registration-check door in tests.
 type FakeChecker struct {
 	Fn func(ctx context.Context, targetID, subject string) (string, error)
@@ -204,7 +185,6 @@ func (f FakeChecker) TargetName(ctx context.Context, targetID, subject string) (
 type Options struct {
 	CompanionImage string
 	Registrations  system.Checker
-	UserNames      domain.UserNames
 	TunnelCIDR     string
 	FirstHost      int
 }
@@ -292,17 +272,12 @@ func Start(t testing.TB, opts Options) *Env {
 	rec := &publishes.Recorder{}
 	bus := &Bus{Recorder: rec}
 	changes := domain.NewPeerChanges()
-	userNames := opts.UserNames
-	if userNames == nil {
-		userNames = StaticUserNames{}
-	}
 
 	registry := &domain.PeerRegistry{
-		Pool:      pool,
-		Network:   net,
-		Bus:       bus,
-		UserNames: userNames,
-		Changes:   changes,
+		Pool:    pool,
+		Network: net,
+		Bus:     bus,
+		Changes: changes,
 	}
 	edges := &domain.PrivateEdges{Pool: pool}
 

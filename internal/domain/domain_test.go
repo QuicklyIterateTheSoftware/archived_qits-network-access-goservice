@@ -517,7 +517,6 @@ func TestRegistryReadsClaimAndCleanup(t *testing.T) {
 	envSmall := testkit.Start(t, testkit.Options{
 		TunnelCIDR: "100.96.0.0/29",
 		FirstHost:  5,
-		UserNames:  testkit.StaticUserNames{Map: map[string]string{"11111111-1111-1111-1111-111111111111": "alice"}},
 	})
 	d1, err := envSmall.Registry.RegisterDevice(ctx, "d1", testkit.Key(80), domain.ManagementManual, "11111111-1111-1111-1111-111111111111", "alice")
 	if err != nil {
@@ -554,7 +553,7 @@ func TestRegistryReadsClaimAndCleanup(t *testing.T) {
 	if deleted, err := envSmall.Registry.NodeDeleted(ctx, "6f2d9c71-8a3e-4b5f-9d6c-7e8f9a0b1c2d", "qits-system"); err != nil || deleted {
 		t.Fatalf("NodeDeleted missing: deleted=%v err=%v", deleted, err)
 	}
-	// Custom clock & PeerRegistered with resolved ownerName
+	// Custom clock
 	d2, err := envSmall.Registry.RegisterDevice(ctx, "d2", testkit.Key(84), domain.ManagementClient, "11111111-1111-1111-1111-111111111111", "alice")
 	if err != nil || !d2.CreatedAt.Equal(fixed) {
 		t.Fatalf("d2 with fixed clock: %+v, %v", d2, err)

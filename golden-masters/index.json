@@ -452,24 +452,7 @@
             "instants": [],
             "strings": [],
             "listFilteredTo": null
-          },
-          "publishes": [
-            "PeerRegistered"
-          ],
-          "events": [
-            {
-              "name": "PeerRegistered",
-              "file": "a-device-to-enroll-for-qits-idp-behind-an-announced-private-edge/enrollPeer.PeerRegistered.json",
-              "frozen": {
-                "ids": [
-                  "$.ownerUserId",
-                  "$.peerId"
-                ],
-                "instants": [],
-                "strings": []
-              }
-            }
-          ]
+          }
         }
       ]
     },
@@ -674,24 +657,7 @@
             "instants": [],
             "strings": [],
             "listFilteredTo": null
-          },
-          "publishes": [
-            "PeerRegistered"
-          ],
-          "events": [
-            {
-              "name": "PeerRegistered",
-              "file": "a-target-to-join-behind-an-announced-private-edge/joinNode.PeerRegistered.json",
-              "frozen": {
-                "ids": [
-                  "$.peerId",
-                  "$.targetId"
-                ],
-                "instants": [],
-                "strings": []
-              }
-            }
-          ]
+          }
         }
       ]
     },
@@ -723,23 +689,7 @@
             ],
             "strings": [],
             "listFilteredTo": null
-          },
-          "publishes": [
-            "PeerRegistered"
-          ],
-          "events": [
-            {
-              "name": "PeerRegistered",
-              "file": "a-workstation-to-connect-behind-an-announced-private-edge/createPeer.PeerRegistered.json",
-              "frozen": {
-                "ids": [
-                  "$.peerId"
-                ],
-                "instants": [],
-                "strings": []
-              }
-            }
-          ]
+          }
         }
       ]
     },
@@ -770,23 +720,7 @@
             ],
             "strings": [],
             "listFilteredTo": null
-          },
-          "publishes": [
-            "PeerRegistered"
-          ],
-          "events": [
-            {
-              "name": "PeerRegistered",
-              "file": "an-announced-private-edge/createPeer.PeerRegistered.json",
-              "frozen": {
-                "ids": [
-                  "$.peerId"
-                ],
-                "instants": [],
-                "strings": []
-              }
-            }
-          ]
+          }
         },
         {
           "operationId": "getCompanion",

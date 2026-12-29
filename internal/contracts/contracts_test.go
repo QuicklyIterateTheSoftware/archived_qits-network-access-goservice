@@ -20,7 +20,6 @@ import (
 	"qits.wohlben.eu/qits-network-access-goservice/internal/api"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/bus"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/certificate"
-	"qits.wohlben.eu/qits-network-access-goservice/internal/idp"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/system"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/testkit"
 	systemgoldenmasters "qits.wohlben.eu/qits-system-golden-masters"
@@ -100,27 +99,7 @@ func bearerFromAuthHeader(v string) staticBearer {
 }
 
 func ownPacts(t *testing.T) []contracts.ConsumerPact {
-	idpGM := contracts.MustReadGoldenMasters(t, idpgoldenmasters.FS, "qits-idp-service")
 	sysGM := contracts.MustReadGoldenMasters(t, systemgoldenmasters.FS, "qits-system-goservice")
-
-	idpSubjects := idpGM.Pact(t, "qits-network-access-goservice", nil,
-		contracts.GoldenRow{
-			Trigger:        contracts.OnOperation("createPeer"),
-			State:          "a person, listed by a service client calling with its bearer",
-			OperationID:    "listUserSubjects",
-			Client:         "internal/idp.UserNames.refresh",
-			RequestHeaders: map[string]string{"Authorization": "{authorization}"},
-			Consumes:       []string{"$[*].subject", "$[*].username"},
-			Call: func(_ context.Context, base string, op contracts.Operation) error {
-				u := idp.NewUserNames(base, bearerFromAuthHeader(op.Params["authorization"]), nil)
-				got := u.Of(op.Params["userId"])
-				if got == nil || *got == "" {
-					return fmt.Errorf("expected username for %s, got nil", op.Params["userId"])
-				}
-				return nil
-			},
-		},
-	)
 
 	sysReg := sysGM.Pact(t, "qits-network-access-goservice", nil,
 		contracts.GoldenRow{
@@ -178,7 +157,6 @@ func ownPacts(t *testing.T) []contracts.ConsumerPact {
 		contracts.CertificatesPact(t, certificatesgoldenmasters.FS, contracts.CertificatesCalls{
 			Fetch: tlscert.PactFetch,
 		}),
-		idpSubjects,
 		sysReg,
 		targetDeletedPact(t),
 		userDeletedPact(t),

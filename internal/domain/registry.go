@@ -43,13 +43,12 @@ type EventPublisher interface {
 
 // PeerRegistry manages peers, nodes, address allocation, and private-edge lookups.
 type PeerRegistry struct {
-	Pool      *db.Pool
-	Network   TunnelNetwork
-	Bus       EventPublisher
-	UserNames UserNames
-	Changes   *PeerChanges
-	Log       *slog.Logger
-	Now       func() time.Time
+	Pool    *db.Pool
+	Network TunnelNetwork
+	Bus     EventPublisher
+	Changes *PeerChanges
+	Log     *slog.Logger
+	Now     func() time.Time
 }
 
 func (r *PeerRegistry) now() time.Time {
@@ -259,10 +258,6 @@ func (r *PeerRegistry) register(ctx context.Context, name, publicKey string, man
 	if management == ManagementPlatform {
 		return Peer{}, BadRequest("a device is managed by CLIENT or MANUAL, never PLATFORM")
 	}
-	var ownerName *string
-	if r.UserNames != nil {
-		ownerName = r.UserNames.Of(owner)
-	}
 	for attempt := 1; ; attempt++ {
 		peer, existed, err := r.insertDevice(ctx, validName, validKey, management, owner, caller, repeatable)
 		if err == nil && existed {
@@ -270,7 +265,6 @@ func (r *PeerRegistry) register(ctx context.Context, name, publicKey string, man
 			return peer, nil
 		}
 		if err == nil {
-			r.publish(ctx, newPeerRegisteredEvent(peer, ownerName, nil))
 			r.signalChanges()
 			r.log().Info("device peer registered", "caller", caller, "peerId", peer.ID, "tunnelIp", peer.TunnelIP)
 			return peer, nil
@@ -506,8 +500,6 @@ func (r *PeerRegistry) JoinNode(ctx context.Context, targetID, name, publicKey, 
 				r.publish(ctx, newPeerRevokedEvent(*replaced))
 			}
 			if changed {
-				targetName := validName
-				r.publish(ctx, newPeerRegisteredEvent(peer, nil, &targetName))
 				r.signalChanges()
 			}
 			r.log().Info("joined node", "caller", caller, "targetId", targetID, "peerId", peer.ID, "tunnelIp", peer.TunnelIP)

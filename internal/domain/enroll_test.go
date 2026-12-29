@@ -44,8 +44,8 @@ func TestADeviceIsEnrolledOnceHoweverOftenItAsks(t *testing.T) {
 			t.Fatalf("%s: %+v, %v", name, again, err)
 		}
 	}
-	if got := env.Bus.Names(); len(env.Bus.Take()) != 1 {
-		t.Fatalf("one device has one event: %v", got)
+	if got, err := env.Registry.List(ctx, nil, nil, nil, nil); err != nil || len(got) != 1 {
+		t.Fatalf("one device has one entry: %+v, %v", got, err)
 	}
 
 	if _, err := enroll("phone", 2, person); reasonOf(err) != domain.CodeNameTaken {
@@ -93,8 +93,8 @@ func TestTheSameDeviceAsksInParallel(t *testing.T) {
 			t.Errorf("%d: %+v, %v", i, peers[i], errs[i])
 		}
 	}
-	if n := len(env.Bus.Take()); n != 1 {
-		t.Errorf("%d events for one device", n)
+	if got, err := env.Registry.List(context.Background(), nil, nil, nil, nil); err != nil || len(got) != 1 {
+		t.Errorf("one device has one entry: %+v, %v", got, err)
 	}
 }
 

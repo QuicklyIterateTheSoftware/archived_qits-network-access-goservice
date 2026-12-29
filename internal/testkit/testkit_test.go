@@ -40,8 +40,8 @@ func TestKitHelpersAndFixtureLifecycle(t *testing.T) {
 
 	// Bus publish, names deduplication, and reset.
 	ctx := context.Background()
-	_, _ = env.Bus.Publish(ctx, eventstream.Event{ID: "1", Name: "PeerRegistered"})
-	_, _ = env.Bus.Publish(ctx, eventstream.Event{ID: "2", Name: "PeerRegistered"})
+	_, _ = env.Bus.Publish(ctx, eventstream.Event{ID: "1", Name: "PeerExample"})
+	_, _ = env.Bus.Publish(ctx, eventstream.Event{ID: "2", Name: "PeerExample"})
 	_, _ = env.Bus.Publish(ctx, eventstream.Event{ID: "3", Name: "PeerRevoked"})
 	if names := env.Bus.Names(); len(names) != 2 {
 		t.Fatalf("expected 2 distinct names, got %v", names)
@@ -49,22 +49,6 @@ func TestKitHelpersAndFixtureLifecycle(t *testing.T) {
 	env.Bus.Reset()
 	if len(env.Bus.Names()) != 0 {
 		t.Fatalf("expected empty bus after reset")
-	}
-
-	// StaticUserNames.
-	knownID := uuid.NewString()
-	un := testkit.StaticUserNames{Map: map[string]string{knownID: "alice"}}
-	if got := un.Of(""); got != nil {
-		t.Fatalf("expected nil for empty subject")
-	}
-	if got := un.Of("not-a-uuid"); got == nil || *got != "not-a-uuid" {
-		t.Fatalf("expected literal returned for non-uuid, got %v", got)
-	}
-	if got := un.Of(knownID); got == nil || *got != "alice" {
-		t.Fatalf("expected alice, got %v", got)
-	}
-	if got := un.Of(uuid.NewString()); got != nil {
-		t.Fatalf("expected nil for unknown uuid")
 	}
 
 	// FakeChecker default and custom behavior.
