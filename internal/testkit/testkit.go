@@ -34,7 +34,6 @@ import (
 	"qits.wohlben.eu/qits-network-access-goservice/internal/api"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/domain"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/store"
-	"qits.wohlben.eu/qits-network-access-goservice/internal/system"
 	"qits.wohlben.eu/qits-network-access-goservice/migrations"
 )
 
@@ -169,22 +168,9 @@ func (b *Bus) Names() []string {
 	return out
 }
 
-// FakeChecker stubs qits-system's registration-check door in tests.
-type FakeChecker struct {
-	Fn func(ctx context.Context, targetID, subject string) (string, error)
-}
-
-func (f FakeChecker) TargetName(ctx context.Context, targetID, subject string) (string, error) {
-	if f.Fn == nil {
-		return "", domain.Forbidden("this registration token is not for this target")
-	}
-	return f.Fn(ctx, targetID, subject)
-}
-
 // Options customize testkit.Start.
 type Options struct {
 	CompanionImage string
-	Registrations  system.Checker
 	TunnelCIDR     string
 	FirstHost      int
 }
@@ -296,7 +282,6 @@ func Start(t testing.TB, opts Options) *Env {
 		Registry:            registry,
 		Edges:               edges,
 		Changes:             changes,
-		Registrations:       opts.Registrations,
 		Validator:           validator,
 		Health:              &probes,
 	})

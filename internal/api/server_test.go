@@ -25,16 +25,7 @@ func TestMain(m *testing.M) { testkit.Main(m) }
 func TestRoleMatrixAndServiceClients(t *testing.T) {
 	targetID := "4f2d9c71-8a3e-4b5f-9d6c-7e8f9a0b1c2d"
 	nodePeerID := "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
-	env := testkit.Start(t, testkit.Options{
-		Registrations: testkit.FakeChecker{
-			Fn: func(_ context.Context, tid, sub string) (string, error) {
-				if tid == targetID && sub == "reg-ok" {
-					return "node-a", nil
-				}
-				return "", domain.Forbidden("this registration token is not for this target")
-			},
-		},
-	})
+	env := testkit.Start(t, testkit.Options{})
 	env.SeedEdge(t)
 	env.SeedNode(t, targetID, "node-a", nodePeerID, testkit.Key(4), "100.96.0.11")
 
@@ -102,21 +93,16 @@ func TestRoleMatrixAndServiceClients(t *testing.T) {
 		t.Fatalf("runner with act = %d, want 403", resp.StatusCode)
 	}
 
-	// Registration token joins own target, refused on wrong subject
-	regOK := env.Idp.Mint(t, "reg-ok", []string{api.RoleTargetRunnerRegistration}, nil)
-	if resp := do("POST", "/network-access/api/nodes/"+targetID+"/join", regOK, `{"name":"host","publicKey":"`+testkit.Key(4)+`"}`); resp.StatusCode != 200 {
-		t.Fatalf("reg join = %d, want 200", resp.StatusCode)
-	}
-	regBad := env.Idp.Mint(t, "reg-bad", []string{api.RoleTargetRunnerRegistration}, nil)
-	if resp := do("POST", "/network-access/api/nodes/"+targetID+"/join", regBad, `{"name":"host","publicKey":"`+testkit.Key(4)+`"}`); resp.StatusCode != 403 {
-		t.Fatalf("bad reg join = %d, want 403", resp.StatusCode)
-	}
-	// Registration token reading node tunnel answer: allowed on matching subject, refused on wrong subject
-	if resp := do("GET", "/network-access/api/nodes/"+targetID+"/tunnel", regOK, ""); resp.StatusCode != 200 {
-		t.Fatalf("reg tunnel = %d, want 200", resp.StatusCode)
-	}
-	if resp := do("GET", "/network-access/api/nodes/"+targetID+"/tunnel", regBad, ""); resp.StatusCode != 403 {
-		t.Fatalf("bad reg tunnel = %d, want 403", resp.StatusCode)
+	// A registration token of qits-system opens nothing: no machine joins with one any more (qits-6007)
+	registration := env.Idp.Mint(t, "reg", []string{"qits:target-runner-registration"}, nil)
+	for _, c := range [][3]string{
+		{"POST", "/" + targetID + "/join", `{"name":"host","publicKey":"` + testkit.Key(4) + `"}`},
+		{"GET", "/" + targetID + "/tunnel"},
+		{"GET", "/qits-node-tunnel"},
+	} {
+		if resp := do(c[0], "/network-access/api/nodes"+c[1], registration, c[2]); resp.StatusCode != 403 {
+			t.Fatalf("registration token, %s %s = %d, want 403", c[0], c[1], resp.StatusCode)
+		}
 	}
 
 	// Node tunnel binary ETag + 304 + X-Qits-Version
@@ -502,14 +488,6 @@ func TestAllEndpointsAndErrorPaths(t *testing.T) {
 		t.Fatalf("runner wrong context_id = %d", r.StatusCode)
 	}
 
-	// Registration token with nil Registrations checker -> 503 on both join and tunnel answer
-	regTok := env.Idp.Mint(t, "reg-1", []string{api.RoleTargetRunnerRegistration}, nil)
-	if r := do("POST", "/network-access/api/nodes/"+targetID+"/join", regTok, `{"name":"host","publicKey":"`+testkit.Key(47)+`"}`); r.StatusCode != 503 {
-		t.Fatalf("join nil checker = %d, want 503", r.StatusCode)
-	}
-	if r := do("GET", "/network-access/api/nodes/"+targetID+"/tunnel", regTok, ""); r.StatusCode != 503 {
-		t.Fatalf("tunnel nil checker = %d, want 503", r.StatusCode)
-	}
 	// Invalid join key -> 400
 	if r := do("POST", "/network-access/api/nodes/"+targetID+"/join", adminTok, `{"name":"host","publicKey":"short"}`); r.StatusCode != 400 {
 		t.Fatalf("join bad key = %d, want 400", r.StatusCode)

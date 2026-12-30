@@ -25,7 +25,6 @@ import (
 	"qits.wohlben.eu/qits-integrations-golib/httpx"
 	"qits.wohlben.eu/qits-network-access-goservice/docs"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/domain"
-	"qits.wohlben.eu/qits-network-access-goservice/internal/system"
 )
 
 const (
@@ -59,13 +58,12 @@ type Options struct {
 	CompanionUser       string
 	Version             string
 
-	Registry      *domain.PeerRegistry
-	Edges         *domain.PrivateEdges
-	Changes       *domain.PeerChanges
-	Registrations system.Checker
-	Validator     *auth.Validator
-	Health        *health.Registry
-	Log           *slog.Logger
+	Registry  *domain.PeerRegistry
+	Edges     *domain.PrivateEdges
+	Changes   *domain.PeerChanges
+	Validator *auth.Validator
+	Health    *health.Registry
+	Log       *slog.Logger
 }
 
 // Server serves /network-access/api/* and /network-access/q/*.
@@ -124,7 +122,7 @@ func (s *Server) RegisterDocumented(m Mux) {
 	handle("GET "+apiPrefix+"/nodes", readRoles, s.getNodes)
 	handle("GET "+apiPrefix+"/nodes/qits-node-tunnel", nodeReadOrRunnerRoles, s.getNodeTunnel)
 	handle("GET "+apiPrefix+"/nodes/{targetId}", readRoles, s.getNode)
-	handle("POST "+apiPrefix+"/nodes/{targetId}/join", nodeJoinRoles, s.joinNode)
+	handle("POST "+apiPrefix+"/nodes/{targetId}/join", writeRoles, s.joinNode)
 	handle("GET "+apiPrefix+"/nodes/{targetId}/tunnel", nodeReadOrRunnerRoles, s.getNodeTunnelAnswer)
 
 	// Peers
@@ -515,29 +513,13 @@ func (s *Server) joinNode(w http.ResponseWriter, r *http.Request) {
 	}
 	claims := auth.ClaimsFrom(r.Context())
 	caller := subjectOf(claims)
-	name := req.Name
-	if !hasAnyRole(claims, writeRoles) {
-		if s.opts.Registrations == nil {
-			s.writeError(w, r, domain.Unavailable("qits-system cannot be asked; retry the join"))
-			return
-		}
-		targetName, err := s.opts.Registrations.TargetName(r.Context(), targetID, caller)
-		if err != nil {
-			s.writeError(w, r, err)
-			return
-		}
-		if domain.IsName(targetName) {
-			name = targetName
-		}
-	} else {
-		s.opts.Log.Info("joining node without registration check (write set)", "caller", caller, "targetId", targetID)
-	}
+	s.opts.Log.Info("joining node", "caller", caller, "targetId", targetID)
 	edge, err := s.requireEdge(r)
 	if err != nil {
 		s.writeError(w, r, err)
 		return
 	}
-	peer, err := s.opts.Registry.JoinNode(r.Context(), targetID, name, req.PublicKey, caller)
+	peer, err := s.opts.Registry.JoinNode(r.Context(), targetID, req.Name, req.PublicKey, caller)
 	if err != nil {
 		s.writeError(w, r, err)
 		return
@@ -559,21 +541,10 @@ func (s *Server) getNodeTunnelAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	claims := auth.ClaimsFrom(r.Context())
-	if !hasAnyRole(claims, readRoles) {
-		if claims != nil && claims.HasRole(RoleTargetRunnerRegistration) {
-			if s.opts.Registrations == nil {
-				s.writeError(w, r, domain.Unavailable("qits-system cannot be asked; retry the join"))
-				return
-			}
-			if _, err := s.opts.Registrations.TargetName(r.Context(), targetID, subjectOf(claims)); err != nil {
-				s.writeError(w, r, err)
-				return
-			}
-		} else if !isRunnerOf(claims, targetID) {
-			s.opts.Log.Warn("caller may not read node tunnel answer", "caller", subjectOf(claims), "targetId", targetID)
-			s.writeError(w, r, domain.Forbidden(errRunnerRefused))
-			return
-		}
+	if !hasAnyRole(claims, readRoles) && !isRunnerOf(claims, targetID) {
+		s.opts.Log.Warn("caller may not read node tunnel answer", "caller", subjectOf(claims), "targetId", targetID)
+		s.writeError(w, r, domain.Forbidden(errRunnerRefused))
+		return
 	}
 	if _, err := s.opts.Registry.Node(r.Context(), targetID); err != nil {
 		s.writeError(w, r, err)

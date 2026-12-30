@@ -141,7 +141,6 @@ func TestIgnoreHangups(t *testing.T) {
 func TestRunStartupErrors(t *testing.T) {
 	// Missing config -> error.
 	t.Setenv("QITS_DOMAIN", "")
-	t.Setenv("QITS_NETWORK_ACCESS_SYSTEM_URL", "")
 	t.Setenv("QITS_NETWORK_ACCESS_IDP_URL", "")
 	t.Setenv("QITS_NETWORK_ACCESS_COMPANION_IMAGE", "")
 	refusesToStart(t, "QITS_DOMAIN")

@@ -21,7 +21,6 @@ type Config struct {
 
 	// Who may enroll devices for others: qits-idp, for its join (qits-5479).
 	IdpApplication string
-	SystemURL      string
 	IdpURL         string
 
 	NodeTunnelPath      string
@@ -54,14 +53,6 @@ func Load(buildVersion string) (Config, error) {
 			return Config{}, fmt.Errorf("QITS_NETWORK_ACCESS_TUNNEL_FIRST_HOST: %w", err)
 		}
 		firstHost = v
-	}
-
-	systemURL := strings.TrimSpace(os.Getenv("QITS_NETWORK_ACCESS_SYSTEM_URL"))
-	if systemURL == "" {
-		if domain == "" {
-			return Config{}, fmt.Errorf("QITS_DOMAIN or QITS_NETWORK_ACCESS_SYSTEM_URL is required")
-		}
-		systemURL = "https://system.qits." + domain
 	}
 
 	idpURL := strings.TrimSpace(os.Getenv("QITS_NETWORK_ACCESS_IDP_URL"))
@@ -105,7 +96,6 @@ func Load(buildVersion string) (Config, error) {
 		TunnelCIDR:          envOr("QITS_NETWORK_ACCESS_TUNNEL_CIDR", "100.96.0.0/24"),
 		TunnelFirstHost:     firstHost,
 		IdpApplication:      envOr("QITS_NETWORK_ACCESS_IDP_APPLICATION", "qits-idp-goservice"),
-		SystemURL:           strings.TrimRight(systemURL, "/"),
 		IdpURL:              strings.TrimRight(idpURL, "/"),
 		NodeTunnelPath:      envOr("QITS_NETWORK_ACCESS_NODE_TUNNEL_PATH", "/work/node-tunnel/qits-node-tunnel"),
 		CompanionImage:      companionImage,

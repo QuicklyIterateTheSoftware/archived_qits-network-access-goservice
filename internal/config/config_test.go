@@ -14,7 +14,6 @@ func clearConfigEnv(t *testing.T) {
 		"QITS_TLS_ADDR",
 		"QITS_NETWORK_ACCESS_TUNNEL_CIDR",
 		"QITS_NETWORK_ACCESS_TUNNEL_FIRST_HOST",
-		"QITS_NETWORK_ACCESS_SYSTEM_URL",
 		"QITS_NETWORK_ACCESS_IDP_URL",
 		"QITS_NETWORK_ACCESS_NODE_TUNNEL_PATH",
 		"QITS_NETWORK_ACCESS_COMPANION_IMAGE",
@@ -50,8 +49,8 @@ func TestLoadDefaultsFromDomain(t *testing.T) {
 	if cfg.IdpApplication != "qits-idp-goservice" {
 		t.Fatalf("unexpected idp app: %q", cfg.IdpApplication)
 	}
-	if cfg.SystemURL != "https://system.qits.example.test" || cfg.IdpURL != "https://idp.qits.example.test" {
-		t.Fatalf("unexpected urls: %s / %s", cfg.SystemURL, cfg.IdpURL)
+	if cfg.IdpURL != "https://idp.qits.example.test" {
+		t.Fatalf("unexpected url: %s", cfg.IdpURL)
 	}
 	if cfg.CompanionImage != "registry.qits.example.test/qits/qits-network-access-goservice" {
 		t.Fatalf("unexpected companion image: %q", cfg.CompanionImage)
@@ -74,7 +73,6 @@ func TestLoadExplicitOverridesAndDevFallbackVersion(t *testing.T) {
 	t.Setenv("QITS_TLS_ADDR", "127.0.0.1:8443")
 	t.Setenv("QITS_NETWORK_ACCESS_TUNNEL_CIDR", "100.97.0.0/24")
 	t.Setenv("QITS_NETWORK_ACCESS_TUNNEL_FIRST_HOST", "25")
-	t.Setenv("QITS_NETWORK_ACCESS_SYSTEM_URL", "http://sys.internal:8080/")
 	t.Setenv("QITS_NETWORK_ACCESS_IDP_URL", "http://idp.internal:8080///")
 	t.Setenv("QITS_NETWORK_ACCESS_NODE_TUNNEL_PATH", "/tmp/node-tunnel")
 	t.Setenv("QITS_NETWORK_ACCESS_COMPANION_IMAGE", "registry.local/na")
@@ -92,8 +90,8 @@ func TestLoadExplicitOverridesAndDevFallbackVersion(t *testing.T) {
 	if cfg.Version != "0.0.0-dev" {
 		t.Fatalf("expected 0.0.0-dev fallback, got %q", cfg.Version)
 	}
-	if cfg.SystemURL != "http://sys.internal:8080" || cfg.IdpURL != "http://idp.internal:8080" {
-		t.Fatalf("expected trailing slashes trimmed: %s / %s", cfg.SystemURL, cfg.IdpURL)
+	if cfg.IdpURL != "http://idp.internal:8080" {
+		t.Fatalf("expected trailing slashes trimmed: %s", cfg.IdpURL)
 	}
 	if cfg.TunnelFirstHost != 25 || cfg.DBRetryDeadline != 5*time.Second {
 		t.Fatalf("unexpected parsed values: %+v", cfg)
@@ -122,16 +120,12 @@ func TestLoadValidationErrors(t *testing.T) {
 			env:  map[string]string{"QITS_DOMAIN": "example.test", "QITS_NETWORK_ACCESS_TUNNEL_FIRST_HOST": "abc"},
 		},
 		{
-			name: "missing system url and domain",
+			name: "missing idp url and domain",
 			env:  map[string]string{},
 		},
 		{
-			name: "missing idp url and domain",
-			env:  map[string]string{"QITS_NETWORK_ACCESS_SYSTEM_URL": "http://sys"},
-		},
-		{
 			name: "missing companion image and domain",
-			env:  map[string]string{"QITS_NETWORK_ACCESS_SYSTEM_URL": "http://sys", "QITS_NETWORK_ACCESS_IDP_URL": "http://idp"},
+			env:  map[string]string{"QITS_NETWORK_ACCESS_IDP_URL": "http://idp"},
 		},
 		{
 			name: "invalid db retry deadline",

@@ -20,7 +20,7 @@ Contracts (`internal/contracts/`) verify:
 - `docs/openapi.yml` against all registered operations (`TestOpenAPI`),
 - all golden-master interactions (`TestGoldenMasters`),
 - all deployed consumer pacts for `qits-network-access-service` (`TestConsumerPacts`),
-- own consumer pacts for `qits-certificates-service`, `qits-events-service`, `qits-idp-service`, and `qits-system-goservice` (`TestOwnPacts`),
+- own consumer pacts for `qits-certificates-service`, `qits-events-service`, `qits-idp-service`, and the event `TargetDeleted` of `qits-system-goservice` (`TestOwnPacts`),
 - outbound call coverage (`TestEveryCallHasAPact`), and
 - `docs/database/networkaccess.md` + `docs/entities.json` (`TestEntityDiagram`, `TestEntityExposure`).
 

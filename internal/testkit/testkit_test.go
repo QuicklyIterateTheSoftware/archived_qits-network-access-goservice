@@ -51,15 +51,6 @@ func TestKitHelpersAndFixtureLifecycle(t *testing.T) {
 		t.Fatalf("expected empty bus after reset")
 	}
 
-	// FakeChecker default and custom behavior.
-	if _, err := (testkit.FakeChecker{}).TargetName(ctx, "t-1", "sub"); err == nil {
-		t.Fatal("expected forbidden from empty FakeChecker")
-	}
-	fc := testkit.FakeChecker{Fn: func(context.Context, string, string) (string, error) { return "ws", nil }}
-	if name, err := fc.TargetName(ctx, "t-1", "sub"); err != nil || name != "ws" {
-		t.Fatalf("FakeChecker custom: name=%q err=%v", name, err)
-	}
-
 	// Seed helpers + Clear.
 	env.SeedEdge(t)
 	env.SeedGateway(t)

@@ -9,14 +9,13 @@ import (
 )
 
 const (
-	RoleAdmin                    = "qits:admin"
-	RoleAdminAgent               = "qits:admin-agent"
-	RoleDeskAdmin                = "qits:desk-admin"
-	RoleDesk                     = "qits:desk"
-	RoleAgent                    = "qits:agent"
-	RoleSystem                   = "qits:system"
-	RoleTargetRunnerRegistration = "qits:target-runner-registration"
-	RoleTargetRunner             = "qits:target-runner"
+	RoleAdmin        = "qits:admin"
+	RoleAdminAgent   = "qits:admin-agent"
+	RoleDeskAdmin    = "qits:desk-admin"
+	RoleDesk         = "qits:desk"
+	RoleAgent        = "qits:agent"
+	RoleSystem       = "qits:system"
+	RoleTargetRunner = "qits:target-runner"
 
 	runnerContextKind = "target-runner"
 )
@@ -28,12 +27,9 @@ var (
 	writeRoles = []string{
 		RoleAdmin, RoleAdminAgent, RoleDeskAdmin, RoleDesk, RoleSystem,
 	}
-	nodeJoinRoles = []string{
-		RoleAdmin, RoleAdminAgent, RoleDeskAdmin, RoleDesk, RoleSystem, RoleTargetRunnerRegistration,
-	}
 	nodeReadOrRunnerRoles = []string{
 		RoleAdmin, RoleAdminAgent, RoleDeskAdmin, RoleDesk, RoleAgent, RoleSystem,
-		RoleTargetRunnerRegistration, RoleTargetRunner,
+		RoleTargetRunner,
 	}
 	deleteEdgeRoles  = []string{RoleAdmin, RoleAdminAgent, RoleSystem}
 	systemOnlyRoles  = []string{RoleSystem}

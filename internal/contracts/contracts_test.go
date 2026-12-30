@@ -1,8 +1,6 @@
 package contracts_test
 
 import (
-	"context"
-	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -20,9 +18,7 @@ import (
 	"qits.wohlben.eu/qits-network-access-goservice/internal/api"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/bus"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/certificate"
-	"qits.wohlben.eu/qits-network-access-goservice/internal/system"
 	"qits.wohlben.eu/qits-network-access-goservice/internal/testkit"
-	systemgoldenmasters "qits.wohlben.eu/qits-system-golden-masters"
 )
 
 func TestMain(m *testing.M) {
@@ -90,39 +86,7 @@ func TestConsumerPacts(t *testing.T) {
 	})
 }
 
-type staticBearer string
-
-func (b staticBearer) Token(context.Context) (string, error) { return string(b), nil }
-
-func bearerFromAuthHeader(v string) staticBearer {
-	return staticBearer(strings.TrimSpace(strings.TrimPrefix(v, "Bearer")))
-}
-
 func ownPacts(t *testing.T) []contracts.ConsumerPact {
-	sysGM := contracts.MustReadGoldenMasters(t, systemgoldenmasters.FS, "qits-system-goservice")
-
-	sysReg := sysGM.Pact(t, "qits-network-access-goservice", nil,
-		contracts.GoldenRow{
-			Trigger:        contracts.OnOperation("joinNode"),
-			State:          "target 00000000-0000-4000-8000-000000000001 has registration subject contract-registration-subject",
-			OperationID:    "checkTargetRegistration",
-			Client:         "internal/system.Client.TargetName",
-			RequestHeaders: map[string]string{"Authorization": "{authorization}"},
-			Consumes:       []string{"targetId", "targetName"},
-			Call: func(ctx context.Context, base string, op contracts.Operation) error {
-				c := system.New(base, bearerFromAuthHeader(op.Params["authorization"]), nil)
-				name, err := c.TargetName(ctx, op.Params["targetId"], op.Params["subject"])
-				if err != nil {
-					return err
-				}
-				if name == "" {
-					return fmt.Errorf("expected non-empty targetName")
-				}
-				return nil
-			},
-		},
-	)
-
 	return contracts.Merge(t,
 		contracts.IdpPact(t, idpgoldenmasters.FS, contracts.IdpCalls{
 			Discover:        auth.PactDiscover,
@@ -157,7 +121,6 @@ func ownPacts(t *testing.T) []contracts.ConsumerPact {
 		contracts.CertificatesPact(t, certificatesgoldenmasters.FS, contracts.CertificatesCalls{
 			Fetch: tlscert.PactFetch,
 		}),
-		sysReg,
 		targetDeletedPact(t),
 		userDeletedPact(t),
 		certificateEventsPact(t),
